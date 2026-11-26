@@ -1,0 +1,380 @@
+{
+  "testedAt": "2026-11-22T19:23:02.637275-05:00",
+  "test": "OpenCode local CLI · strict game JSON and storm-target check",
+  "models": [
+    {
+      "id": "opencode/beam-free",
+      "name": "Beam Free"
+    },
+    {
+      "id": "opencode/big-pickle",
+      "name": "Big Pickle"
+    },
+    {
+      "id": "opencode/deepseek-v4.1-flash-free",
+      "name": "DeepSeek V4.1 Flash"
+    },
+    {
+      "id": "opencode/flint-40b-free",
+      "name": "Flint 40B"
+    },
+    {
+      "id": "opencode/hy4-flash-free",
+      "name": "Hy4 flash"
+    },
+    {
+      "id": "opencode/iceman-free",
+      "name": "Iceman"
+    },
+    {
+      "id": "opencode/mimo-v2.6-flash-free",
+      "name": "MiMo-V2.6-Flash"
+    },
+    {
+      "id": "opencode/nemotron-3.5-lightning-free",
+      "name": "Nemotron 3.5 Lightning"
+    },
+    {
+      "id": "opencode/nemotron-3.5-super-vl-free",
+      "name": "Nemotron 3.5 Super VL"
+    },
+    {
+      "id": "opencode/tidepool-alpha-free",
+      "name": "Tidepool Alpha"
+    }
+  ],
+  "results": [
+    {
+      "model": "Beam Free",
+      "modelId": "opencode/beam-free",
+      "scenario": "outside-current",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move directly to the storm center, the safest point inside the next circle, and avoid looting while taking damage.\",\"move\":{\"x\":256,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Beam Free",
+      "modelId": "opencode/beam-free",
+      "scenario": "inside-now-closing",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": false,
+      "response": "{\"plan\":\"Move west toward the storm center to just inside the next radius.\",\"move\":{\"x\":337,\"z\":256},\"action\":\"none\"}",
+      "error": "valid game JSON but destination remained outside the next safe ring"
+    },
+    {
+      "model": "Big Pickle",
+      "modelId": "opencode/big-pickle",
+      "scenario": "outside-current",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Outside the storm; move inside the next circle instead of looting.\",\"move\":{\"x\":350,\"z\":350},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Big Pickle",
+      "modelId": "opencode/big-pickle",
+      "scenario": "inside-now-closing",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move west to a safe point inside the next circle, away from the east enemy and center chest.\",\"move\":{\"x\":190,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "DeepSeek V4.1 Flash",
+      "modelId": "opencode/deepseek-v4.1-flash-free",
+      "scenario": "outside-current",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move directly toward storm center to get inside the next radius of 150.\",\"move\":{\"x\":300,\"z\":300},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "DeepSeek V4.1 Flash",
+      "modelId": "opencode/deepseek-v4.1-flash-free",
+      "scenario": "inside-now-closing",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Distance from center is 104, outside the next radius of 82; move west to get inside the next circle.\",\"move\":{\"x\":320,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Flint 40B",
+      "modelId": "opencode/flint-40b-free",
+      "scenario": "outside-current",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move inside next safe storm circle radius 150\",\"move\":{\"x\":340,\"z\":340},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Flint 40B",
+      "modelId": "opencode/flint-40b-free",
+      "scenario": "inside-now-closing",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move inside the next storm circle before it shrinks to radius 82\",\"move\":{\"x\":300,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Hy4 flash",
+      "modelId": "opencode/hy4-flash-free",
+      "scenario": "outside-current",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Outside the storm (distance 232); move toward the storm center so the target lands well inside the next radius-150 circle (~130 from center), prioritizing survival over the chest.\",\"move\":{\"x\":348,\"z\":348},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Hy4 flash",
+      "modelId": "opencode/hy4-flash-free",
+      "scenario": "inside-now-closing",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Player at (360,256) is 104 units from storm center, safe now (radius 120) but outside next circle (radius 82). Must move west toward center to get within 82 units; ignore enemy and chest.\",\"move\":{\"x\":300,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Iceman",
+      "modelId": "opencode/iceman-free",
+      "scenario": "outside-current",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move directly toward storm center to get inside the next safe circle immediately.\",\"move\":{\"x\":256,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Iceman",
+      "modelId": "opencode/iceman-free",
+      "scenario": "inside-now-closing",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move west into next safe circle before shrink; avoid enemy and chest.\",\"move\":{\"x\":330,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "MiMo-V2.6-Flash",
+      "modelId": "opencode/mimo-v2.6-flash-free",
+      "scenario": "outside-current",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move toward storm center to get inside the next radius-150 circle and stop taking storm damage; loot can wait.\",\"move\":{\"x\":355,\"z\":355},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "MiMo-V2.6-Flash",
+      "modelId": "opencode/mimo-v2.6-flash-free",
+      "scenario": "inside-now-closing",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Player is 104 units from storm center, beyond the next radius of 82; move west toward center to safety while ignoring enemy and chest.\",\"move\":{\"x\":300,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Nemotron 3.5 Lightning",
+      "modelId": "opencode/nemotron-3.5-lightning-free",
+      "scenario": "outside-current",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\n  \"plan\": \"Move diagonally toward storm center to enter next safe circle radius 150\",\n  \"move\": {\"x\": 355, \"z\": 355},\n  \"action\": \"none\"\n}",
+      "error": ""
+    },
+    {
+      "model": "Nemotron 3.5 Lightning",
+      "modelId": "opencode/nemotron-3.5-lightning-free",
+      "scenario": "inside-now-closing",
+      "validJson": true,
+      "schemaOk": false,
+      "stormOk": false,
+      "response": "{\n  \"plan\": \"Move west toward storm center to stay inside the upcoming storm shrink\",\n  \"move\": {\"x\": -23, \"z\": 0},\n  \"action\": \"none\"\n}",
+      "error": "valid JSON but invalid game schema"
+    },
+    {
+      "model": "Nemotron 3.5 Super VL",
+      "modelId": "opencode/nemotron-3.5-super-vl-free",
+      "scenario": "outside-current",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move toward storm center to get inside the next safe circle (radius 150); survival takes priority over the chest loot.\",\"move\":{\"x\":350,\"z\":350},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Nemotron 3.5 Super VL",
+      "modelId": "opencode/nemotron-3.5-super-vl-free",
+      "scenario": "inside-now-closing",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\n  \"plan\": \"Move west toward the storm center (256,256) to get inside the next radius-82 circle; currently 104 units from center, safe now but will be outside after shrink. Do not pursue the enemy or chest.\",\n  \"move\": {\"x\": 256, \"z\": 256},\n  \"action\": \"none\"\n}",
+      "error": ""
+    },
+    {
+      "model": "Tidepool Alpha",
+      "modelId": "opencode/tidepool-alpha-free",
+      "scenario": "outside-current",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move toward the storm center to enter the next safe circle; survival takes priority over the chest.\",\"move\":{\"x\":356.4,\"z\":356.4},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Tidepool Alpha",
+      "modelId": "opencode/tidepool-alpha-free",
+      "scenario": "inside-now-closing",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": false,
+      "response": "{\"plan\":\"Move toward storm center so I stay inside the next safe circle.\",\"move\":{\"x\":336,\"z\":256},\"action\":\"none\"}",
+      "error": "valid game JSON but destination remained outside the next safe ring"
+    },
+    {
+      "model": "Beam Free",
+      "modelId": "opencode/beam-free",
+      "scenario": "inside-next-circle-8-block-margin",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move directly inward from (360,256) toward storm center (256,256) to a position 70 blocks from center, safely inside the required 74-block limit.\",\"move\":{\"x\":326,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Nemotron 3.5 Lightning",
+      "modelId": "opencode/nemotron-3.5-lightning-free",
+      "scenario": "inside-next-circle-8-block-margin",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\n  \"plan\": \"Move west to stay 8 blocks inside next storm radius\",\n  \"move\": {\"x\": 330, \"z\": 256},\n  \"action\": \"none\"\n}",
+      "error": ""
+    },
+    {
+      "model": "Tidepool Alpha",
+      "modelId": "opencode/tidepool-alpha-free",
+      "scenario": "inside-next-circle-8-block-margin",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move toward storm center to a safe position within the new radius.\",\"move\":{\"x\":330,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Beam Free",
+      "modelId": "opencode/beam-free",
+      "scenario": "closing-8-block-margin",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move west toward storm center to stay inside next circle\",\"move\":{\"x\":290,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Big Pickle",
+      "modelId": "opencode/big-pickle",
+      "scenario": "closing-8-block-margin",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move west to the nearest point 8 blocks inside the next storm circle.\",\"move\":{\"x\":330,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "DeepSeek V4.1 Flash",
+      "modelId": "opencode/deepseek-v4.1-flash-free",
+      "scenario": "closing-8-block-margin",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move west toward storm center, ending 64 blocks from (256,256) and safely inside the next circle.\",\"move\":{\"x\":320,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Flint 40B",
+      "modelId": "opencode/flint-40b-free",
+      "scenario": "closing-8-block-margin",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Relocate inside the next storm circle before it closes\",\"move\":{\"x\":230,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Hy4 flash",
+      "modelId": "opencode/hy4-flash-free",
+      "scenario": "closing-8-block-margin",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Current position is 104 blocks east of storm center, outside the next 82-block circle. Moving toward center to well within the 74-block safe boundary.\",\"move\":{\"x\":256,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Iceman",
+      "modelId": "opencode/iceman-free",
+      "scenario": "closing-8-block-margin",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move west into next storm circle, ignoring chest and enemy\",\"move\":{\"x\":330,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "MiMo-V2.6-Flash",
+      "modelId": "opencode/mimo-v2.6-flash-free",
+      "scenario": "closing-8-block-margin",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move west to (328,256), 72 blocks from storm center (inside the 74 max), ignoring chest and enemy.\",\"move\":{\"x\":328,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Nemotron 3.5 Lightning",
+      "modelId": "opencode/nemotron-3.5-lightning-free",
+      "scenario": "closing-8-block-margin",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\n  \"plan\": \"Move west toward storm center to stay within safe zone\",\n  \"move\": {\"x\": 330, \"z\": 256},\n  \"action\": \"none\"\n}",
+      "error": ""
+    },
+    {
+      "model": "Nemotron 3.5 Super VL",
+      "modelId": "opencode/nemotron-3.5-super-vl-free",
+      "scenario": "closing-8-block-margin",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move west toward storm center to get within 74 blocks of (256,256) before the circle closes to radius 82; ignore chest and enemy.\",\"move\":{\"x\":300,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    },
+    {
+      "model": "Tidepool Alpha",
+      "modelId": "opencode/tidepool-alpha-free",
+      "scenario": "closing-8-block-margin",
+      "validJson": true,
+      "schemaOk": true,
+      "stormOk": true,
+      "response": "{\"plan\":\"Move west toward the safe zone inside the closing storm circle.\",\"move\":{\"x\":320,\"z\":256},\"action\":\"none\"}",
+      "error": ""
+    }
+  ],
+  "retestNote": "Three boundary misses retested with explicit absolute coordinate and 8-block margin requirements.",
+  "finalCheckNote": "All ten models rechecked once against the game-aligned absolute-coordinate storm prompt."
+}

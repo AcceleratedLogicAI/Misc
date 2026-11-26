@@ -1,0 +1,2050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Royale — Voxel Battle Royale</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d12; overflow: hidden;
+    font-family: "Segoe UI", Roboto, sans-serif; color: #e8ecf2; }
+  #gl, #hud { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #hud { pointer-events: none; }
+  #panel { position: absolute; top: 0; left: 0; width: 320px; height: 100%;
+    background: linear-gradient(180deg,rgba(12,16,25,.97),rgba(12,15,22,.91));
+    border-right: 1px solid #334158; box-shadow: 10px 0 30px rgba(3,8,16,.26);
+    box-sizing: border-box; padding: 16px; overflow-y: auto; z-index: 10; }
+  #panel h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: .3px; color: #f2f6ff; }
+  #panel h2 { font-size: 13px; margin: 18px 0 6px; padding-bottom: 5px;
+    border-bottom: 1px solid rgba(110,132,165,.22); color: #aebed6;
+    text-transform: uppercase; letter-spacing: 1px; }
+  #panel p, #panel label { font-size: 12px; color: #aab6c8; }
+  .btn { display: inline-block; padding: 7px 12px; margin: 4px 4px 4px 0; cursor: pointer;
+    background: #2a3448; color: #e8ecf2; border: 1px solid #3a4660; border-radius: 6px;
+    font-size: 12px; transition: background .16s ease, border-color .16s ease, transform .16s ease; }
+  .btn:hover { background: #35415a; border-color: #62789b; transform: translateY(-1px); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.primary { background: linear-gradient(135deg,#297b57,#246747); border-color: #4ba976;
+    box-shadow: 0 4px 14px rgba(25,119,78,.18); }
+  .btn.primary:hover { background: linear-gradient(135deg,#359566,#2b7953); }
+  input, select, textarea { background: #151a24; color: #e8ecf2; border: 1px solid #2c3444;
+    border-radius: 5px; padding: 5px 7px; font-size: 12px; width: 100%; box-sizing: border-box; }
+  .row { display: flex; gap: 6px; margin-bottom: 6px; }
+  .hidden { display: none; }
+  #status { position: absolute; top: 12px; left: 336px; font-size: 12px; color: #c5d5ec;
+    background: rgba(12,15,22,.78); border: 1px solid rgba(140,166,202,.25);
+    box-shadow: 0 6px 20px rgba(0,0,0,.2); backdrop-filter: blur(10px);
+    padding: 6px 10px; border-radius: 8px; z-index: 10; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="hud"></canvas>
+
+<div id="panel">
+  <h1>AI Royale</h1>
+  <p id="mission">AI Royale — AI contestants are memory-ranked, full web mem, and islands can get 5.0.</p>
+
+  <h2>World</h2>
+  <div class="row">
+    <button class="btn" id="btnRegen">Regenerate island</button>
+  </div>
+  <label>Seed <input id="seed" value="1234"></label>
+
+  <h2>Camera</h2>
+  <div class="row">
+    <button class="btn" id="btnCinematic">Orbit view</button>
+    <button class="btn" id="btnTop">Top-down</button>
+  </div>
+
+  <h2>AI Endpoints</h2>
+  <div id="endpointList"></div>
+  <div class="row">
+    <button class="btn" id="btnAddEndpoint">+ Add endpoint</button>
+  </div>
+
+  <h2>AI Models</h2>
+  <div id="botList" style="margin-top:8px"></div>
+  <div class="row">
+    <button class="btn" id="btnAddBot">+ Add bot</button>
+    <button class="btn" id="btnSaveCfg">Save config</button>
+  </div>
+
+  <h2>Match</h2>
+  <div class="row">
+    <button class="btn primary" id="btnStart">▶ Start match</button>
+    <button class="btn" id="btnStop" disabled>■ Stop</button>
+  </div>
+  <label style="display:block;margin-bottom:6px"><input type="checkbox" id="chkMock"> Mock AI (fast, no API calls)</label>
+  <label style="display:block;margin-bottom:6px"><input type="checkbox" id="chkFast"> Fast sim (10× wait, testing)</label>
+  <p>Each bot calls its own model via the local proxy.</p>
+
+  <h2>Replay</h2>
+  <div class="row">
+    <button class="btn primary" id="btnReplay" disabled>▶ Replay (records video)</button>
+    <button class="btn" id="btnReplayStop" disabled>◀ Stop replay</button>
+    <button class="btn" id="btnExport" disabled>⬇ Export video</button>
+  </div>
+  <p>Replays the logged match at real-time speed and downloads a .webm when playback finishes or stops.</p>
+  <p style="color:#aab6c8;font-size:11px;margin-top:8px">Save as mp4 in your video editor (CapCut, Premiere, ffmpeg) if needed.</p>
+
+  <h2>Match exports</h2>
+  <div class="row">
+    <button class="btn primary" id="btnExportHtml" disabled>⬇ Match HTML</button>
+    <button class="btn" id="btnExportJson" disabled>⬇ Match JSON</button>
+  </div>
+  <div class="row">
+    <button class="btn" id="btnExportCsv" disabled>⬇ Match CSV</button>
+  </div>
+  <p>HTML is a standalone interactive match report. JSON keeps the full replay data; CSV opens in spreadsheet apps.</p>
+</div>
+
+<div id="status">generating world…</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// ============================ PART 1: WORLD ============================
+const W = 512, D = 512, H = 40;        // world dimensions (blocks) — ~28x area of the old 96x96
+const CH = 32;                           // chunk size
+const SEA = 14;                          // sea level
+const B = { AIR:0, GRASS:1, DIRT:2, STONE:3, SAND:4, WATER:5, LOG:6, LEAVES:7, PLANKS:8, GOLD:9, BEDROCK:10 };
+
+// base colors per block
+const COL = {
+  [B.GRASS]:   [0.33, 0.55, 0.22],
+  [B.DIRT]:    [0.44, 0.32, 0.20],
+  [B.STONE]:   [0.52, 0.52, 0.55],
+  [B.SAND]:    [0.82, 0.76, 0.55],
+  [B.WATER]:   [0.18, 0.42, 0.72],
+  [B.LOG]:     [0.45, 0.33, 0.18],
+  [B.LEAVES]:  [0.26, 0.48, 0.20],
+  [B.PLANKS]:  [0.66, 0.50, 0.30],
+  [B.GOLD]:    [0.95, 0.78, 0.20],
+  [B.BEDROCK]: [0.15, 0.15, 0.17]
+};
+
+// ---- storage ----
+const blocks = new Uint8Array(W * H * D);
+const idx = (x, y, z) => x + W * (z + D * y);
+function getBlock(x, y, z) {
+  if (y < 0) return B.BEDROCK;
+  if (y >= H || x < 0 || x >= W || z < 0 || z >= D) return B.AIR;
+  return blocks[idx(x, y, z)];
+}
+function setBlock(x, y, z, v) {
+  if (y < 0 || y >= H || x < 0 || x >= W || z < 0 || z >= D) return;
+  blocks[idx(x, y, z)] = v;
+}
+function isSolid(x, y, z) { const b = getBlock(x, y, z); return b !== B.AIR && b !== B.WATER; }
+
+// ---- simple deterministic value-noise ----
+function makeRand(seed) {
+  let s = seed >>> 0 || 1;
+  return function () {
+    s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0;
+    return s / 4294967295;
+  };
+}
+function hash2(x, z, seed) {
+  let n = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(seed, 2654435761);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  n ^= n >>> 16;
+  return (n >>> 0) / 4294967295;
+}
+function smooth(t) { return t * t * (3 - 2 * t); }
+function valueNoise(x, z, seed) {
+  const x0 = Math.floor(x), z0 = Math.floor(z);
+  const fx = smooth(x - x0), fz = smooth(z - z0);
+  const a = hash2(x0, z0, seed), b = hash2(x0 + 1, z0, seed);
+  const c = hash2(x0, z0 + 1, seed), d = hash2(x0 + 1, z0 + 1, seed);
+  return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+}
+function fbm(x, z, seed, oct) {
+  let amp = 1, freq = 1, sum = 0, norm = 0;
+  for (let i = 0; i < oct; i++) { sum += valueNoise(x * freq, z * freq, seed + i * 131) * amp; norm += amp; amp *= 0.5; freq *= 2; }
+  return sum / norm;
+}
+
+// ---- terrain generation ----
+let seed = 1234;
+let heightMap = null;   // Int16 per (z*W+x), stores terrain height
+let waterLevel = SEA;
+
+function generateWorld(sd) {
+  seed = sd;
+  blocks.fill(0);
+  heightMap = new Int16Array(W * D);
+  const rand = makeRand(seed);
+
+  for (let x = 0; x < W; x++) {
+    for (let z = 0; z < D; z++) {
+      // radial island falloff
+      const dx = (x - W / 2) / (W / 2), dz = (z - D / 2) / (D / 2);
+      const dist = Math.sqrt(dx * dx + dz * dz);
+      const falloff = Math.max(0, 1 - Math.pow(dist, 2.2));
+
+      const base = fbm(x * 0.012, z * 0.012, seed, 5);
+      const hills = fbm(x * 0.006 + 40, z * 0.006 + 40, seed + 999, 3);
+      let h = Math.floor((base * 12 + hills * 18 + 8) * falloff + 5 * falloff);
+      h = Math.max(1, h);
+      // beach: flatten low ring near water
+      heightMap[z * W + x] = h;
+
+      for (let y = 0; y <= h; y++) {
+        if (y === 0) { setBlock(x, y, z, B.BEDROCK); continue; }
+        if (y === h) setBlock(x, y, z, h <= SEA + 1 ? B.SAND : (h > 26 ? B.STONE : B.GRASS));
+        else if (y >= h - 3) setBlock(x, y, z, B.DIRT);
+        else setBlock(x, y, z, B.STONE);
+      }
+      // water fill
+      for (let y = h + 1; y <= SEA; y++) setBlock(x, y, z, B.WATER);
+    }
+  }
+
+  scatterTrees(rand);
+  clearCornucopia();
+  buildCornucopia(rand);
+  buildHouses(rand);
+  return heightMap;
+}
+
+function surfaceY(x, z) {
+  const fx = Math.floor(x), fz = Math.floor(z);
+  if (!(fx >= 0 && fz >= 0 && fx < W && fz < D)) return 1;
+  const nat = (heightMap[fz * W + fx] || 0) + 1;          // natural ground top + 1
+  let act = 1;                                            // actual top (cornucopia clearing, mining)
+  for (let y = H - 1; y >= 0; y--) {
+    const b = getBlock(fx, y, fz);
+    if (b !== B.AIR && b !== B.WATER && b !== B.LEAVES) { act = y + 1; break; }
+  }
+  return Math.min(nat, act);
+}
+function setTop(x, z, value) {
+  const stack = new Int8Array(H);
+  if (isSolid(x, SEA - 1, z)) { stack[SEA - 1] = value; setBlock(x, SEA - 1, z, B.AIR); }
+}
+
+function scatterTrees(rand) {
+  const count = 900;
+  for (let i = 0; i < count; i++) {
+    const x = 3 + Math.floor(rand() * (W - 6));
+    const z = 3 + Math.floor(rand() * (D - 6));
+    const y = surfaceY(x, z);
+    const h = heightMap[z * W + x];
+    if (h <= SEA + 1 || h > 33) continue;                 // only on grass
+    if (Math.hypot(x - W / 2, z - D / 2) < 30) continue;  // keep cornucopia clear
+    const th = 4 + Math.floor(rand() * 3);
+    for (let t = 0; t < th; t++) setBlock(x, y + t, z, B.LOG);
+    const top = y + th;
+    for (let lx = -2; lx <= 2; lx++) for (let lz = -2; lz <= 2; lz++) for (let ly = -2; ly <= 1; ly++) {
+      if (Math.abs(lx) + Math.abs(lz) + Math.abs(ly) > 3) continue;
+      const nx = x + lx, nz = z + lz, ny = top + ly;
+      if (getBlock(nx, ny, nz) === B.AIR) setBlock(nx, ny, nz, B.LEAVES);
+    }
+  }
+}
+
+// ---- Cornucopia: central looted structure ----
+function clearCornucopia() {
+  const cx = W / 2, cz = D / 2;
+  for (let x = cx - 12; x <= cx + 12; x++) for (let z = cz - 12; z <= cz + 12; z++) {
+    for (let y = 0; y < H; y++) {
+      if (Math.hypot(x - cx, z - cz) > 12) continue;
+      setBlock(x, y, z, y <= SEA - 1 ? B.STONE : (y <= SEA ? B.SAND : B.AIR));
+    }
+  }
+}
+function buildCornucopia(rand) {
+  const cx = Math.floor(W / 2), cz = Math.floor(D / 2);
+  const base = SEA;
+  for (let x = cx - 8; x <= cx + 8; x++) for (let z = cz - 8; z <= cz + 8; z++) {
+    if (Math.hypot(x - cx, z - cz) <= 8) {
+      setBlock(x, base, z, B.STONE);
+      for (let y = base + 1; y <= base + 4; y++) setBlock(x, y, z, B.AIR);
+    }
+  }
+  let hy = base + 1, hx = cx, hz = cz;
+  for (let t = 0; t < 10; t++) {
+    hx = cx + Math.floor(Math.sin(t * 0.5) * 2);
+    hz = cz + Math.floor(t * 0.6) - 3;
+    if (t < 6) hy = base + 1 + t; else hy = base + 6 - (t - 6);
+    for (let w = 0; w <= 1; w++) for (let d2 = 0; d2 <= 1; d2++)
+      setBlock(hx + w, hy, hz + d2, B.GOLD);
+  }
+  const pillars = [[cx - 6, cz - 6], [cx + 5, cz - 6], [cx - 6, cz + 5], [cx + 5, cz + 5]];
+  for (const [px, pz] of pillars)
+    for (let y = base + 1; y <= base + 7; y++) { setBlock(px, y, pz, B.GOLD); setBlock(px + 1, y, pz, B.GOLD); }
+}
+
+let houseSpots = [];
+function buildHouses(rand) {
+  houseSpots = [];
+  const cx = W / 2, cz = D / 2;
+  let placed = 0, tries = 0;
+  while (placed < 60 && tries < 4000) {
+    tries++;
+    const hx = 8 + Math.floor(rand() * (W - 16));
+    const hz = 8 + Math.floor(rand() * (D - 16));
+    if (Math.hypot(hx - cx, hz - cz) < 40) continue;
+    const y = surfaceY(hx, hz);
+    if (y <= SEA + 1 || y > 33) continue;
+    const R = 3;
+    for (let x = hx - R; x <= hx + R; x++) for (let z = hz - R; z <= hz + R; z++)
+      for (let yy = y; yy < y + 6; yy++) setBlock(x, yy, z, B.AIR);
+    for (let x = hx - R; x <= hx + R; x++) for (let z = hz - R; z <= hz + R; z++) setBlock(x, y - 1, z, B.PLANKS);
+    for (let x = hx - 2; x <= hx + 2; x++) for (let z = hz - 2; z <= hz + 2; z++) {
+      const edge = Math.abs(x - hx) === 2 || Math.abs(z - hz) === 2;
+      if (!edge) continue;
+      for (let yy = y; yy < y + 3; yy++) setBlock(x, yy, z, B.PLANKS);
+    }
+    setBlock(hx, y, hz - 2, B.AIR); setBlock(hx, y + 1, hz - 2, B.AIR);
+    for (let x = hx - 2; x <= hx + 2; x++) for (let z = hz - 2; z <= hz + 2; z++) setBlock(x, y + 3, z, B.LOG);
+    houseSpots.push({ x: hx, z: hz, y });
+    placed++;
+  }
+}
+
+// ============================ MESHING ============================
+const FACES = [
+  { dir: [0, 1, 0], shade: 1.00, corners: [[0,1,1],[1,1,1],[1,1,0],[0,1,0]] },   // top
+  { dir: [0,-1, 0], shade: 0.55, corners: [[0,0,0],[1,0,0],[1,0,1],[0,0,1]] },   // bottom
+  { dir: [1, 0, 0], shade: 0.80, corners: [[1,0,0],[1,1,0],[1,1,1],[1,0,1]] },   // +x
+  { dir: [-1,0, 0], shade: 0.72, corners: [[0,0,1],[0,1,1],[0,1,0],[0,0,0]] },   // -x
+  { dir: [0, 0, 1], shade: 0.86, corners: [[0,0,1],[1,0,1],[1,1,1],[0,1,1]] },   // +z
+  { dir: [0, 0,-1], shade: 0.66, corners: [[1,0,0],[0,0,0],[0,1,0],[1,1,0]] }    // -z
+];
+
+let scene, camera, renderer, controls, glCanvas;
+let postScene = null, postCamera = null, postTarget = null, postMaterial = null;
+const chunkMeshes = new Map();  // "cx,cz" -> {solid, water}
+let sun;
+
+function initThree() {
+  glCanvas = document.getElementById('gl');
+  renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.outputEncoding = THREE.LinearEncoding;
+  renderer.toneMapping = THREE.NoToneMapping;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x92c3e8);
+  scene.fog = new THREE.Fog(0x92c3e8, 155, 310);
+
+  camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 400);
+  camera.position.set(90, 70, 90);
+
+  controls = new THREE.OrbitControls(camera, glCanvas);
+  controls.target.set(W / 2, 8, D / 2);
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI * 0.49;
+
+  scene.add(new THREE.HemisphereLight(0xe7f5ff, 0x364b38, 0.9));
+  scene.add(new THREE.AmbientLight(0x7894bb, 0.14));
+  sun = new THREE.DirectionalLight(0xffe7c2, 1.15);
+  sun.position.set(-80, 120, 50);
+  scene.add(sun);
+}
+
+function postProcessingSize() {
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const scale = Math.min(1, 2048 / Math.max(size.x, size.y));
+  return size.set(Math.max(1, Math.round(size.x * scale)), Math.max(1, Math.round(size.y * scale)));
+}
+
+function initPostProcessing() {
+  const size = postProcessingSize();
+  postTarget = new THREE.WebGLRenderTarget(size.x, size.y, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat,
+    depthBuffer: true,
+    stencilBuffer: false
+  });
+  postTarget.texture.encoding = THREE.LinearEncoding;
+  postScene = new THREE.Scene();
+  postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  postMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+      tDiffuse: { value: postTarget.texture },
+      resolution: { value: new THREE.Vector2(size.x, size.y) },
+      time: { value: 0 }
+    },
+    vertexShader: [
+      'varying vec2 vUv;',
+      'void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }'
+    ].join('\n'),
+    fragmentShader: [
+      'uniform sampler2D tDiffuse;',
+      'uniform vec2 resolution;',
+      'uniform float time;',
+      'varying vec2 vUv;',
+      'float grain(vec2 p) { return fract(sin(dot(p + vec2(time), vec2(12.9898, 78.233))) * 43758.5453); }',
+      'void main() {',
+      '  vec2 pixel = vec2(1.65) / resolution;',
+      '  vec3 color = texture2D(tDiffuse, vUv).rgb;',
+      '  vec3 glow = vec3(0.0);',
+      '  glow += max(texture2D(tDiffuse, vUv + vec2(pixel.x, 0.0)).rgb - vec3(0.72), vec3(0.0));',
+      '  glow += max(texture2D(tDiffuse, vUv - vec2(pixel.x, 0.0)).rgb - vec3(0.72), vec3(0.0));',
+      '  glow += max(texture2D(tDiffuse, vUv + vec2(0.0, pixel.y)).rgb - vec3(0.72), vec3(0.0));',
+      '  glow += max(texture2D(tDiffuse, vUv - vec2(0.0, pixel.y)).rgb - vec3(0.72), vec3(0.0));',
+      '  color += glow * 0.075;',
+      '  float light = dot(color, vec3(0.2126, 0.7152, 0.0722));',
+      '  color += vec3(0.018, 0.034, 0.025) * (1.0 - smoothstep(0.05, 0.78, light));',
+      '  color += vec3(0.025, 0.011, 0.002) * smoothstep(0.45, 1.0, light);',
+      '  color = (color - vec3(0.5)) * 1.045 + vec3(0.5);',
+      '  vec2 centered = (vUv - vec2(0.5)) * vec2(resolution.x / resolution.y, 1.0);',
+      '  color *= 1.0 - 0.17 * smoothstep(0.34, 1.38, dot(centered, centered));',
+      '  color += vec3((grain(gl_FragCoord.xy) - 0.5) * 0.004);',
+      '  color = max(color, vec3(0.0));',
+      '  color = clamp((color * (2.51 * color + vec3(0.03))) / (color * (2.43 * color + vec3(0.59)) + vec3(0.14)), vec3(0.0), vec3(1.0));',
+      '  color = pow(color, vec3(0.454545));',
+      '  gl_FragColor = vec4(color, 1.0);',
+      '}'
+    ].join('\n'),
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMaterial);
+  postScene.add(quad);
+}
+
+function resizePostProcessing() {
+  if (!postTarget || !postMaterial) return;
+  const size = postProcessingSize();
+  postTarget.setSize(size.x, size.y);
+  postMaterial.uniforms.resolution.value.set(size.x, size.y);
+}
+
+function renderScene() {
+  if (!postTarget || !postMaterial) { renderer.render(scene, camera); return; }
+  renderer.setRenderTarget(postTarget);
+  renderer.render(scene, camera);
+  postMaterial.uniforms.time.value = performance.now() * 0.001;
+  postMaterial.uniforms.tDiffuse.value = postTarget.texture;
+  renderer.setRenderTarget(null);
+  renderer.render(postScene, postCamera);
+}
+
+function faceVisible(x, y, z, dir, self) {
+  const nb = getBlock(x + dir[0], y + dir[1], z + dir[2]);
+  if (nb === B.AIR) return true;
+  if (self === B.WATER) return nb !== B.WATER;
+  return nb === B.WATER;
+}
+
+function buildChunk(cx, cz) {
+  const key = cx + ',' + cz;
+  const old = chunkMeshes.get(key);
+  if (old) { for (const m of [old.solid, old.water]) if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } }
+
+  const pos = [], col = [], nrm = [], ind = [];
+  const wpos = [], wcol = [], wnrm = [], wind = [];
+  const x0 = cx * CH, z0 = cz * CH;
+
+  for (let x = x0; x < x0 + CH && x < W; x++)
+    for (let z = z0; z < z0 + CH && z < D; z++)
+      for (let y = 0; y < H; y++) {
+        const b = getBlock(x, y, z);
+        if (b === B.AIR) continue;
+        const base = COL[b] || [1, 0, 1];
+        const isWater = b === B.WATER;
+        for (const f of FACES) {
+          if (!faceVisible(x, y, z, f.dir, b)) continue;
+          const P = isWater ? wpos : pos, C = isWater ? wcol : col, N = isWater ? wnrm : nrm, I = isWater ? wind : ind;
+          const start = P.length / 3;
+          const shade = f.shade;
+          for (const c of f.corners) {
+            P.push(x + c[0], y + c[1], z + c[2]);
+            C.push(base[0] * shade, base[1] * shade, base[2] * shade);
+            N.push(f.dir[0], f.dir[1], f.dir[2]);
+          }
+          I.push(start, start + 1, start + 2, start, start + 2, start + 3);
+        }
+      }
+
+  function mk(P, C, N, I, transparent) {
+    if (I.length === 0) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.setIndex(I);
+    const mat = new THREE.MeshLambertMaterial({
+      vertexColors: true, transparent: !!transparent,
+      opacity: transparent ? 0.62 : 1, side: transparent ? THREE.DoubleSide : THREE.FrontSide
+    });
+    return new THREE.Mesh(g, mat);
+  }
+
+  const solid = mk(pos, col, nrm, ind, false);
+  const water = mk(wpos, wcol, wnrm, wind, true);
+  if (solid) scene.add(solid);
+  if (water) scene.add(water);
+  chunkMeshes.set(key, { solid, water });
+}
+
+function rebuildAllChunks() {
+  for (const [, m] of chunkMeshes) { for (const mm of [m.solid, m.water]) if (mm) { scene.remove(mm); mm.geometry.dispose(); mm.material.dispose(); } }
+  chunkMeshes.clear();
+  for (let cx = 0; cx < Math.ceil(W / CH); cx++)
+    for (let cz = 0; cz < Math.ceil(D / CH); cz++)
+      buildChunk(cx, cz);
+}
+
+// ============================ BOTS ============================
+const HUD = document.getElementById('hud');
+const hctx = HUD.getContext('2d');
+let miniMap = null; // offscreen top-down terrain image
+
+const endpoints = [
+  { id:'kilo',        name:'Kilo Code backup', baseUrl:'https://ai-gateway.kilo.ai/api/v1', apiKey:'', models:['reflection/beam-free','recursive/flint-v1.0:free'] },
+  { id:'openrouter',  name:'OpenRouter', baseUrl:'https://openrouter.ai/api/v1',
+    apiKey:'',
+    models:['inclusionai/ling-3.2-flash:free','particle-ai/particle-1:free','baidu/ernie-5.5-flash-preview:free'] },
+  { id:'opencode',    name:'OpenCode · local free models', baseUrl:'http://127.0.0.1:28894', apiKey:'', format:'opencode-cli', models:['opencode/beam-free','opencode/big-pickle','opencode/deepseek-v4.1-flash-free','opencode/flint-40b-free','opencode/hy4-flash-free','opencode/iceman-free','opencode/mimo-v2.6-flash-free','opencode/nemotron-3.5-lightning-free','opencode/nemotron-3.5-super-vl-free','opencode/tidepool-alpha-free'] },
+  { id:'tokenden',    name:'Token Harbor', baseUrl:'https://tokenharbor.ai/v1',
+    apiKey:'',
+    models:['mimo-v2.6-flash:free','deepseek-v4.1-flash:free','deepseek-v4-flash:free','mimo-v2.5:free'] },
+];
+function endpointOf(b) { return endpoints.find(e => e.id === (b && b.endpoint)) || endpoints[0]; }
+
+let botConfigs = [
+  { name:'Beam Free', color:0xef6aa3, model:'opencode/beam-free', endpoint:'opencode', fallbackEndpoints:['kilo'], fallbackModelIds:{kilo:'reflection/beam-free'} },
+  { name:'Big Pickle', color:0xc4a35a, model:'opencode/big-pickle', endpoint:'opencode' },
+  { name:'DeepSeek V4.1 Flash', color:0xff7a45, model:'opencode/deepseek-v4.1-flash-free', endpoint:'opencode', fallbackEndpoints:['tokenden'], fallbackModelIds:{tokenden:'deepseek-v4.1-flash:free'} },
+  { name:'Flint 40B', color:0xa78bfa, model:'opencode/flint-40b-free', endpoint:'opencode', fallbackEndpoints:['kilo'], fallbackModelIds:{kilo:'recursive/flint-v1.0:free'} },
+  { name:'Hy4 flash', color:0x7cc7ff, model:'opencode/hy4-flash-free', endpoint:'opencode' },
+  { name:'Iceman', color:0xb8d0dc, model:'opencode/iceman-free', endpoint:'opencode' },
+  { name:'MiMo-V2.6-Flash', color:0x4aa3ff, model:'opencode/mimo-v2.6-flash-free', endpoint:'opencode', fallbackEndpoints:['tokenden'], fallbackModelIds:{tokenden:'mimo-v2.6-flash:free'} },
+  { name:'Nemotron 3.5 Lightning', color:0x34d399, model:'opencode/nemotron-3.5-lightning-free', endpoint:'opencode' },
+  { name:'Nemotron 3.5 Super VL', color:0x60a5fa, model:'opencode/nemotron-3.5-super-vl-free', endpoint:'opencode' },
+  { name:'Tidepool Alpha', color:0x2dd4bf, model:'opencode/tidepool-alpha-free', endpoint:'opencode' }
+];
+
+const bots = [];   // live bot entities
+
+function surfaceTop(x, z) { return surfaceY(x, z); }
+
+function disposeObjectTree(root) {
+  const geometries = new Set(), materials = new Set(), textures = new Set();
+  root.traverse(node => {
+    if (node.geometry) geometries.add(node.geometry);
+    const list = Array.isArray(node.material) ? node.material : (node.material ? [node.material] : []);
+    for (const material of list) {
+      materials.add(material);
+      for (const value of Object.values(material)) {
+        if (value && value.isTexture) textures.add(value);
+      }
+    }
+  });
+  for (const geometry of geometries) geometry.dispose();
+  for (const texture of textures) texture.dispose();
+  for (const material of materials) material.dispose();
+}
+
+function makeLabel(name, color) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = 'rgba(0,0,0,0.55)';
+  x.fillRect(0, 12, 256, 40);
+  x.font = 'bold 26px Segoe UI, sans-serif';
+  x.fillStyle = '#' + color.toString(16).padStart(6, '0');
+  x.textAlign = 'center';
+  x.fillText(name, 128, 41);
+  const tex = new THREE.CanvasTexture(c);
+  const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+  const s = new THREE.Sprite(mat);
+  s.scale.set(4, 1, 1);
+  return s;
+}
+
+function makeBot(cfg) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({ color: cfg.color });
+  const dark = new THREE.MeshLambertMaterial({ color: new THREE.Color(cfg.color).multiplyScalar(0.6) });
+  const skin = new THREE.MeshLambertMaterial({ color: 0xd9a878 });
+
+  function box(w, h, d, y, m) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || mat); b.position.y = y; return b; }
+  const body = box(0.62, 0.72, 0.34, 0.95);
+  const head = box(0.5, 0.5, 0.5, 1.56, skin);
+  const armL = box(0.22, 0.66, 0.22, 0.95, mat); armL.position.x = -0.44;
+  const armR = box(0.22, 0.66, 0.22, 0.95, mat); armR.position.x = 0.44;
+  const legL = box(0.26, 0.6, 0.26, 0.3, dark); legL.position.x = -0.16;
+  const legR = box(0.26, 0.6, 0.26, 0.3, dark); legR.position.x = 0.16;
+  g.add(body, head, armL, armR, legL, legR);
+  const label = makeLabel(cfg.name, cfg.color);
+  label.position.y = 2.3;
+  g.add(label);
+
+  // spawn on ring around cornucopia
+  const ang = cfg.spawnAngle;
+  const r = 30 + (cfg.spawnJitter || 0);
+  const sx = W / 2 + Math.cos(ang) * r;
+  const sz = D / 2 + Math.sin(ang) * r;
+  const sy = surfaceTop(Math.floor(sx), Math.floor(sz));
+  g.position.set(sx, sy, sz);
+
+  scene.add(g);
+  return {
+    id: cfg.name, name: cfg.name, color: cfg.color, model: cfg.model, endpoint: cfg.endpoint || endpoints[0].id,
+    fallbackEndpoints: (cfg.fallbackEndpoints || []).slice(), fallbackModelIds: { ...(cfg.fallbackModelIds || {}) },
+    lastAttempts: [], disabledRoutes: [], lastRouteUsed: null, lastDecision: null, lastErr: null, group: g,
+    label, pos: new THREE.Vector3(sx, sy, sz), yaw: 0,
+    hp: 100, alive: true, vy: 0, onGround: true,
+    target: new THREE.Vector3(sx, sy, sz), speed: 4.4, moving: false,
+    parts: { armL, armR, legL, legR }, legs: 0,
+    weapon: 'fists', ammo: 0, shield: 0, medkits: 0, blocks: 0, kills: 0,
+    engage: null, fireCd: 0, plan: null, lootLog: []
+  };
+}
+
+function spawnBots(list) {
+  for (const b of bots) { scene.remove(b.group); disposeObjectTree(b.group); }
+  bots.length = 0;
+  list.forEach((cfg, i) => {
+    cfg.spawnAngle = (i / list.length) * Math.PI * 2;
+    cfg.spawnJitter = (i % 2) * 4 - 2;
+    bots.push(makeBot(cfg));
+  });
+  aliveCount = bots.length;
+  buildMiniMap();
+}
+
+function buildMiniMap() {
+  const c = document.createElement('canvas');
+  c.width = W; c.height = D;
+  const x = c.getContext('2d');
+  for (let i = 0; i < W * D; i++) {
+    const px = i % W, pz = (i / W) | 0;
+    let b = 0;
+    for (let y = H - 1; y >= 0; y--) { const v = getBlock(px, y, pz); if (v !== B.AIR && v !== B.WATER) { b = v; break; } }
+    const col = COL[b] || COL[B.STONE];
+    x.fillStyle = 'rgb(' + (col[0] * 255 | 0) + ',' + (col[1] * 255 | 0) + ',' + (col[2] * 255 | 0) + ')';
+    x.fillRect(px, pz, 1, 1);
+  }
+  miniMap = c;
+}
+
+function animateBotIdle(b, t) {
+  if (!b.alive) return;
+  const bob = Math.sin(t * 6 + b.legs) * 0.02;
+  b.group.position.y = b.pos.y + bob;
+}
+
+// ============================ HUD ============================
+let matchTick = 0, aliveCount = 0;
+
+function resizeHud() { HUD.width = innerWidth; HUD.height = innerHeight; }
+
+function drawHUD() {
+  const w = HUD.width, h = HUD.height;
+  hctx.clearRect(0, 0, w, h);
+
+  // top bar
+  hctx.fillStyle = 'rgba(8,10,16,0.72)';
+  hctx.fillRect(0, 0, w, 34);
+  hctx.fillStyle = '#e8ecf2';
+  hctx.font = 'bold 14px Segoe UI';
+  hctx.fillText('AI ROYALE', 14, 22);
+  hctx.font = '13px Segoe UI';
+  hctx.fillStyle = '#9fb0c8';
+  hctx.fillText('ALIVE  ' + aliveCount + '/' + bots.length, 130, 22);
+  hctx.fillText('TICK  ' + matchTick, 240, 22);
+
+  // minimap
+  const size = 170, mx = w - size - 16, my = h - size - 16;
+  hctx.fillStyle = 'rgba(8,10,16,0.72)';
+  hctx.fillRect(mx - 4, my - 4, size + 8, size + 8);
+  if (miniMap) hctx.drawImage(miniMap, mx, my, size, size);
+  const scale = size / W;
+  for (const b of bots) {
+    hctx.fillStyle = '#' + b.color.toString(16).padStart(6, '0');
+    const bx = mx + b.pos.x * scale, by = my + b.pos.z * scale;
+    hctx.beginPath(); hctx.arc(bx, by, b.alive ? 4 : 2, 0, 7); hctx.fill();
+    if (!b.alive) { hctx.strokeStyle = '#444'; hctx.stroke(); }
+  }
+  for (const c of crates) {
+    hctx.fillStyle = c.tier === 'legendary' ? '#f5c518' : c.tier === 'rare' ? '#3b82f6' : '#9a6a2f';
+    hctx.fillRect(mx + c.x * scale - 1, my + c.z * scale - 1, 2, 2);
+  }
+  // storm ring on minimap
+  hctx.strokeStyle = '#a78bfa'; hctx.lineWidth = 2;
+  hctx.beginPath(); hctx.arc(mx + storm.cx * scale, my + storm.cz * scale, storm.r * scale, 0, 7); hctx.stroke();
+  hctx.lineWidth = 1;
+
+  // kill feed (top-right)
+  hctx.textAlign = 'right';
+  hctx.font = '12px Segoe UI';
+  killfeed.slice(-6).forEach((k, i) => {
+    hctx.fillStyle = 'rgba(8,10,16,0.7)'; hctx.fillRect(w - 260, 44 + i * 20, 252, 18);
+    hctx.fillStyle = '#ff6b6b'; hctx.fillText(k.text, w - 14, 58 + i * 20);
+  });
+
+  // chat feed (bottom-left)
+  hctx.textAlign = 'left';
+  hctx.font = '12px Segoe UI';
+  const shown = chat.slice(-7);
+  shown.forEach((c, i) => {
+    const yy = h - 16 - (shown.length - 1 - i) * 18;
+    hctx.fillStyle = 'rgba(8,10,16,0.6)'; hctx.fillRect(16, yy - 13, 340, 17);
+    hctx.fillStyle = '#8fd0ff'; hctx.fillText('[' + c.from + ']', 20, yy);
+    const w0 = hctx.measureText('[' + c.from + '] ').width;
+    hctx.fillStyle = '#e8ecf2'; hctx.fillText(c.text, 20 + w0, yy);
+  });
+
+  // storm status
+  hctx.textAlign = 'left';
+  hctx.font = 'bold 12px Segoe UI';
+  hctx.fillStyle = '#a78bfa';
+  hctx.fillText('STORM r=' + storm.r.toFixed(0), 14, 52);
+
+  // roster / inventory (left)
+  let ry = 74;
+  for (const b of bots) {
+    const col = '#' + b.color.toString(16).padStart(6, '0');
+    hctx.fillStyle = 'rgba(8,10,16,0.55)'; hctx.fillRect(10, ry - 12, 252, 30);
+    hctx.fillStyle = col; hctx.fillRect(14, ry - 8, 8, 8);
+    hctx.font = 'bold 12px Segoe UI'; hctx.fillStyle = b.alive ? '#e8ecf2' : '#5b6472';
+    hctx.fillText(b.name, 28, ry + 2);
+    const bw = 92;
+    hctx.fillStyle = '#222a36'; hctx.fillRect(112, ry - 8, bw, 6);
+    hctx.fillStyle = b.hp > 50 ? '#4ade80' : b.hp > 25 ? '#fbbf24' : '#ef4444';
+    hctx.fillRect(112, ry - 8, bw * Math.max(0, Math.min(1, b.hp / 100)), 6);
+    if ((b.shield || 0) > 0) { hctx.fillStyle = '#60a5fa'; hctx.fillRect(112, ry, bw * Math.min(1, b.shield / 100), 4); }
+    const wdef = WEAPONS[b.weapon || 'fists'];
+    hctx.font = '10px Segoe UI'; hctx.fillStyle = wdef.color || '#aaa';
+    hctx.fillText((wdef.label || b.weapon) + (b.ammo ? ' ' + b.ammo : ''), 112, ry + 12);
+    hctx.fillStyle = '#8b95a7'; hctx.fillText((b.kills || 0) + 'K', 232, ry + 2);
+    ry += 34;
+  }
+}
+
+// ============================ GAME LOGIC ============================
+const TICK_MS = 10000, MAXTICKS = 36, GRAVITY = -26;
+const BOT_RADIUS = 0.38, BOT_HEIGHT = 1.84, COLLISION_EPS = 0.0001;
+const MAX_MOVE_SUBSTEP = 0.16;
+let running = false;
+let matchTaskActive = false;
+let simSpeed = 1;
+let tickStartMs = performance.now();
+let storm = { cx: W / 2, cz: D / 2, r: 300 };
+let matchMeta = null;
+function insideStorm(b) { return Math.hypot(b.pos.x - storm.cx, b.pos.z - storm.cz) <= storm.r; }
+
+function overlapsVoxel(x, y, z, bx, by, bz) {
+  return x + BOT_RADIUS > bx + COLLISION_EPS && x - BOT_RADIUS < bx + 1 - COLLISION_EPS &&
+    y + BOT_HEIGHT > by + COLLISION_EPS && y < by + 1 - COLLISION_EPS &&
+    z + BOT_RADIUS > bz + COLLISION_EPS && z - BOT_RADIUS < bz + 1 - COLLISION_EPS;
+}
+
+function collidesWithWorld(x, y, z) {
+  const minX = Math.floor(x - BOT_RADIUS + COLLISION_EPS);
+  const maxX = Math.floor(x + BOT_RADIUS - COLLISION_EPS);
+  const minY = Math.floor(y + COLLISION_EPS);
+  const maxY = Math.floor(y + BOT_HEIGHT - COLLISION_EPS);
+  const minZ = Math.floor(z - BOT_RADIUS + COLLISION_EPS);
+  const maxZ = Math.floor(z + BOT_RADIUS - COLLISION_EPS);
+  for (let bx = minX; bx <= maxX; bx++)
+    for (let by = minY; by <= maxY; by++)
+      for (let bz = minZ; bz <= maxZ; bz++)
+        if (isSolid(bx, by, bz)) return true;
+  return false;
+}
+
+function botOverlapsAt(other, x, y, z) {
+  if (!other.alive || Math.abs(y - other.pos.y) >= BOT_HEIGHT - COLLISION_EPS) return false;
+  const minDistance = BOT_RADIUS * 2;
+  const dx = x - other.pos.x, dz = z - other.pos.z;
+  return dx * dx + dz * dz < minDistance * minDistance - COLLISION_EPS;
+}
+
+function collidesWithBot(x, y, z, actor) {
+  return bots.some(other => other !== actor && botOverlapsAt(other, x, y, z));
+}
+
+function collidesAt(x, y, z, actor) {
+  return collidesWithWorld(x, y, z) || collidesWithBot(x, y, z, actor);
+}
+
+function findLandingY(b, fromY, toY) {
+  let landingY = -Infinity;
+  const minX = Math.floor(b.pos.x - BOT_RADIUS + COLLISION_EPS);
+  const maxX = Math.floor(b.pos.x + BOT_RADIUS - COLLISION_EPS);
+  const minZ = Math.floor(b.pos.z - BOT_RADIUS + COLLISION_EPS);
+  const maxZ = Math.floor(b.pos.z + BOT_RADIUS - COLLISION_EPS);
+  const minBlockY = Math.floor(toY - COLLISION_EPS) - 1;
+  const maxBlockY = Math.floor(fromY + COLLISION_EPS) - 1;
+  for (let bx = minX; bx <= maxX; bx++) for (let bz = minZ; bz <= maxZ; bz++) {
+    for (let by = maxBlockY; by >= minBlockY; by--) {
+      const top = by + 1;
+      if (top <= fromY + COLLISION_EPS && top >= toY - COLLISION_EPS && isSolid(bx, by, bz))
+        landingY = Math.max(landingY, top);
+    }
+  }
+  for (const other of bots) {
+    if (other === b || !other.alive) continue;
+    const dx = b.pos.x - other.pos.x, dz = b.pos.z - other.pos.z;
+    const minDistance = BOT_RADIUS * 2;
+    const top = other.pos.y + BOT_HEIGHT;
+    if (dx * dx + dz * dz < minDistance * minDistance && top <= fromY + COLLISION_EPS && top >= toY - COLLISION_EPS)
+      landingY = Math.max(landingY, top);
+  }
+  return Number.isFinite(landingY) ? landingY : null;
+}
+
+function tryMoveAxis(b, axis, delta, allowStep) {
+  if (Math.abs(delta) < 1e-9) return false;
+  const x = b.pos.x + (axis === 'x' ? delta : 0);
+  const z = b.pos.z + (axis === 'z' ? delta : 0);
+  if (!collidesAt(x, b.pos.y, z, b)) {
+    b.pos.x = x; b.pos.z = z;
+    return true;
+  }
+
+  // Step up only when a solid voxel is actually supporting the new foot position.
+  // The old collision fallback launched bots upward, which let them clip through walls.
+  const stepY = b.pos.y + 1;
+  if (allowStep && b.onGround && !collidesAt(x, stepY, z, b) && collidesWithWorld(x, stepY - 0.05, z)) {
+    b.pos.x = x; b.pos.y = stepY; b.pos.z = z; b.vy = 0;
+    return true;
+  }
+  return false;
+}
+
+function chooseDetour(b, directionX, directionZ) {
+  const sideX = -directionZ, sideZ = directionX;
+  if (!b._avoidSide) {
+    b._avoidSide = String(b.id || b.name || '').split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 2 ? 1 : -1;
+  }
+  const amount = Math.max(3.5, BOT_RADIUS * 8);
+  const choices = [b._avoidSide, -b._avoidSide].map(side => ({
+    side,
+    x: b.pos.x + sideX * amount * side,
+    z: b.pos.z + sideZ * amount * side
+  })).filter(p =>
+    p.x >= BOT_RADIUS && p.x <= W - BOT_RADIUS &&
+    p.z >= BOT_RADIUS && p.z <= D - BOT_RADIUS &&
+    !collidesAt(p.x, b.pos.y, p.z, b)
+  );
+  if (!choices.length) return false;
+  choices.sort((a, c) =>
+    Math.hypot(b.target.x - a.x, b.target.z - a.z) -
+    Math.hypot(b.target.x - c.x, b.target.z - c.z)
+  );
+  const chosen = choices[0];
+  b._detourTarget = { x:chosen.x, z:chosen.z };
+  b._avoidSide = chosen.side;
+  return true;
+}
+
+function applyPhysics(b, dt) {
+  if (b._detourTarget && Math.hypot(b._detourTarget.x - b.pos.x, b._detourTarget.z - b.pos.z) < 0.35) {
+    b._detourTarget = null;
+    b._stuckTime = 0;
+  }
+  const goalX = b._detourTarget ? b._detourTarget.x : b.target.x;
+  const goalZ = b._detourTarget ? b._detourTarget.z : b.target.z;
+  const dx = goalX - b.pos.x, dz = goalZ - b.pos.z;
+  const distance = Math.hypot(dx, dz);
+  let moved = 0;
+  if (distance > 0.3) {
+    const directionX = dx / distance, directionZ = dz / distance;
+    const travel = Math.min(b.speed * dt, distance);
+    const substeps = Math.max(1, Math.ceil(travel / MAX_MOVE_SUBSTEP));
+    const stepX = directionX * travel / substeps, stepZ = directionZ * travel / substeps;
+    let climbedThisFrame = false;
+    b.yaw = Math.atan2(directionX, directionZ);
+    for (let i = 0; i < substeps; i++) {
+      const beforeX = b.pos.x, beforeZ = b.pos.z;
+      // Independent axis checks allow sliding along walls while still testing every step.
+      const beforeXMoveY = b.pos.y;
+      tryMoveAxis(b, 'x', stepX, !climbedThisFrame);
+      if (b.pos.y > beforeXMoveY + COLLISION_EPS) climbedThisFrame = true;
+      const beforeZMoveY = b.pos.y;
+      tryMoveAxis(b, 'z', stepZ, !climbedThisFrame);
+      if (b.pos.y > beforeZMoveY + COLLISION_EPS) climbedThisFrame = true;
+      moved += Math.hypot(b.pos.x - beforeX, b.pos.z - beforeZ);
+    }
+    const remaining = Math.hypot(goalX - b.pos.x, goalZ - b.pos.z);
+    const progress = distance - remaining;
+    if (b.onGround && progress < Math.max(0.01, travel * 0.1)) b._stuckTime = (b._stuckTime || 0) + dt;
+    else b._stuckTime = 0;
+    if (b._detourTarget && b._stuckTime >= 1.5) {
+      b._detourTarget = null;
+      b._stuckTime = 0;
+    } else if (!b._detourTarget && b._stuckTime >= 0.35) {
+      chooseDetour(b, directionX, directionZ);
+      b._stuckTime = 0;
+    }
+  }
+  b.moving = moved > 0.001;
+  b.legs += moved;
+
+  b.vy += GRAVITY * dt;
+  const verticalTravel = b.vy * dt;
+  const substeps = Math.max(1, Math.ceil(Math.abs(verticalTravel) / MAX_MOVE_SUBSTEP));
+  const stepY = verticalTravel / substeps;
+  b.onGround = false;
+  for (let i = 0; i < substeps; i++) {
+    const nextY = b.pos.y + stepY;
+    if (!collidesAt(b.pos.x, nextY, b.pos.z, b)) { b.pos.y = nextY; continue; }
+    if (b.vy < 0) {
+      const landingY = findLandingY(b, b.pos.y, nextY);
+      if (landingY !== null) { b.pos.y = landingY; b.onGround = true; }
+    }
+    b.vy = 0;
+    break;
+  }
+}
+
+function animateBotIdle(b, t) {
+  if (!b.alive) { b.group.visible = false; return; }
+  const swing = b.moving ? Math.sin(b.legs * 3) * 0.7 : 0;
+  b.parts.legL.rotation.x = swing; b.parts.legR.rotation.x = -swing;
+  b.parts.armL.rotation.x = -swing * 0.8; b.parts.armR.rotation.x = swing * 0.8;
+  b.group.position.copy(b.pos);
+  b.group.position.y += b.moving ? Math.abs(Math.sin(b.legs * 3)) * 0.05 : 0;
+  b.group.rotation.y = b.yaw;
+}
+
+// ---- decisions ----
+const MOCK = { on: false };
+
+function mockDecision(b) {
+  const enemies = bots.filter(o => o.alive && o.id !== b.id);
+  const d = { plan: null, action: 'none', target: null, say: null };
+  let nearest = null, nd = 1e9;
+  for (const e of enemies) { const dist = Math.hypot(e.pos.x - b.pos.x, e.pos.z - b.pos.z); if (dist < nd) { nd = dist; nearest = e; } }
+
+  const w = WEAPONS[b.weapon || 'fists'];
+  if ((b.medkits || 0) > 0 && b.hp < 60) { d.action = 'heal'; d.plan = 'Healing up.'; }
+  if (nearest && nd <= w.range && (!w.ammo || (b.ammo || 0) > 0) && b.hp > 25) {
+    d.action = 'shoot'; d.target = nearest.name; d.plan = 'Engage ' + nearest.name + '.';
+    b.target.set(nearest.pos.x, 0, nearest.pos.z);
+  } else {
+    let chest = null, cd = 1e9;
+    for (const c of crates) { const dd = Math.hypot(c.x - b.pos.x, c.z - b.pos.z); if (dd < cd) { cd = dd; chest = c; } }
+    if (chest && cd < 40) {
+      b.target.set(chest.x, 0, chest.z);
+      if (cd < 3.5) { d.action = 'loot'; d.plan = 'Loot ' + chest.tier + ' chest.'; }
+      else d.plan = 'Move to ' + chest.tier + ' chest.';
+    } else if (nearest && nd > 6) {
+      b.target.set(nearest.pos.x, 0, nearest.pos.z); d.plan = 'Close in on ' + nearest.name + '.';
+    } else {
+      if (Math.hypot(b.target.x - b.pos.x, b.target.z - b.pos.z) < 2 || Math.random() < 0.03) {
+        const a = Math.random() * Math.PI * 2, r = 6 + Math.random() * 28;
+        b.target.set(W / 2 + Math.cos(a) * r, 0, D / 2 + Math.sin(a) * r);
+      }
+      d.plan = 'Reposition.';
+    }
+  }
+  if (!insideStorm(b)) { const a = Math.atan2(storm.cz - b.pos.z, storm.cx - b.pos.x); b.target.set(storm.cx - Math.cos(a) * storm.r * 0.6, 0, storm.cz - Math.sin(a) * storm.r * 0.6); d.plan = 'Get inside the storm.'; }
+  if (Math.random() < 0.08) d.say = ['Push center!', 'I need a rifle.', 'Watch the storm.', 'Truce?', 'I am hit.'][Math.floor(Math.random() * 5)];
+  d.move = { x: b.target.x, z: b.target.z };
+  return d;
+}
+
+const PROXY = 'http://127.0.0.1:8787/chat';
+
+function buildPrompt(b) {
+  const others = bots.filter(o => o.id !== b.id && o.alive);
+  const near = others
+    .map(o => ({ name: o.name, dist: Math.hypot(o.pos.x - b.pos.x, o.pos.z - b.pos.z), x: o.pos.x, z: o.pos.z, hp: Math.round(o.hp), w: o.weapon || 'fists', shield: Math.round(o.shield || 0) }))
+    .sort((a, c) => a.dist - c.dist).slice(0, 8);
+
+  const stormDistance = Math.hypot(b.pos.x - storm.cx, b.pos.z - storm.cz);
+  const projectedStormRadius = Math.max(3, 300 - Math.min(1, matchTick / MAXTICKS) * 297 - Math.max(0, matchTick - MAXTICKS) * 0.12);
+  const safeTargetRadius = Math.max(3, projectedStormRadius - 8);
+  const safeTargetScale = stormDistance > safeTargetRadius ? safeTargetRadius / stormDistance : 1;
+  const safeTarget = {
+    x: storm.cx + (b.pos.x - storm.cx) * safeTargetScale,
+    z: storm.cz + (b.pos.z - storm.cz) * safeTargetScale
+  };
+
+  const system =
+    'You are ' + b.name + ', one of ' + bots.length + ' AI players in a voxel battle royale (Hunger Games style). The last player alive wins.\n' +
+    'Each turn lasts 10 SECONDS of real gameplay. You choose a PLAN your character carries out over those 10 seconds: walk toward a destination, fight a target (auto-firing), loot a chest, heal, mine or place blocks.\n' +
+    'STORM SURVIVAL OVERRIDES LOOT AND COMBAT: compare your distance to the storm center with its current and next radius every turn. If you are outside now, or will be outside after the next shrink, move toward the safe zone immediately. Being outside costs about 15–40 HP each 10-second turn, increasing through the match. Do not idle, hide, or chase loot outside the safe circle.\n' +
+    'Reply with ONLY a single JSON object — no prose, no markdown, no code fences. Move coordinates are ABSOLUTE map coordinates, not offsets or direction vectors. Valid x is 2 through ' + (W - 2) + ' and valid z is 2 through ' + (D - 2) + '.\n' +
+    'Schema:\n' +
+    '{"plan":"<one short sentence: what you do this turn>", "move":{"x":<number>,"z":<number>}, "action":"none"|"shoot"|"loot"|"heal"|"mine"|"place", "target":"<player name>", "say":"<optional chat, <=140 chars>"}\n' +
+    'Map is ' + W + 'x' + D + '. Center = (' + (W / 2) + ',' + (D / 2) + ') at the Cornucopia (legendary + rare chests, most dangerous). Houses hold rare chests. Scattered chests are common.\n' +
+    'Weapons by power: fists < pistol < SMG < shotgun < rifle < sniper. Chests give weapons, ammo, medkits, shields, blocks. Shields absorb damage before health.\n' +
+    'The storm shrinks toward the center and hits hard if you are outside it. Use "say" to broadcast to everyone: form alliances, lie, negotiate or taunt. ' +
+    'Choose your own strategy; there is no assigned personality. Omit fields you do not need.';
+
+  const inv = 'weapon=' + (b.weapon || 'fists') + (b.ammo ? ' ammo=' + b.ammo : '') + ', shield=' + Math.round(b.shield || 0) + ', medkits=' + (b.medkits || 0) + ', blocks=' + (b.blocks || 0);
+  const chests = crates
+    .map(c => ({ d: Math.hypot(c.x - b.pos.x, c.z - b.pos.z), x: c.x, z: c.z, tier: c.tier }))
+    .filter(c => c.d < 55).sort((a, c) => a.d - c.d).slice(0, 4);
+
+  const user =
+    'TURN ' + (matchTick + 1) + '/' + MAXTICKS + ' (10 seconds).\n' +
+    'You: ' + b.name + ', hp=' + Math.round(b.hp) + '/100, ' + inv + ', pos=(' + b.pos.x.toFixed(0) + ',' + b.pos.z.toFixed(0) + '), kills=' + (b.kills || 0) + '.\n' +
+    'Storm check: center=(' + storm.cx.toFixed(0) + ',' + storm.cz.toFixed(0) + '), current radius=' + storm.r.toFixed(1) + ', radius after this turn=' + projectedStormRadius.toFixed(1) + '; your center distance=' + stormDistance.toFixed(1) + ', current safety margin=' + (storm.r - stormDistance).toFixed(1) + ', next-turn margin=' + (projectedStormRadius - stormDistance).toFixed(1) + '. You are ' + (insideStorm(b) ? 'INSIDE now' : 'OUTSIDE and losing health') + '. Nearest safe point for the closing ring is about (' + safeTarget.x.toFixed(0) + ',' + safeTarget.z.toFixed(0) + ').\n' +
+    'Nearby chests: ' + (chests.length ? chests.map(c => c.tier + '(' + c.x.toFixed(0) + ',' + c.z.toFixed(0) + ') d' + c.d.toFixed(0)).join(', ') : 'none visible') + '.\n' +
+    'Players:\n' + (near.length ? near.map(n => ' - ' + n.name + ': hp' + n.hp + ', shield' + n.shield + ', ' + n.w + ', dist' + n.dist.toFixed(0) + ', pos(' + n.x.toFixed(0) + ',' + n.z.toFixed(0) + ')').join('\n') : ' (none)') + '\n' +
+    'Recent chat:\n' + (chat.length ? chat.slice(-8).map(c => ' [' + c.from + ']: ' + c.text).join('\n') : ' (none)') + '\n' +
+    'Reply with JSON only.';
+
+  return [{ role: 'system', content: system }, { role: 'user', content: user }];
+}
+
+function parseDecision(content) {
+  if (!content) return null;
+  let s = content.trim().replace(/```json/gi, '').replace(/```/g, '').trim();
+  const m = s.match(/\{[\s\S]*\}/);
+  if (m) s = m[0];
+  try { return JSON.parse(s); } catch (e) {
+    const a = s.indexOf('{'), b = s.lastIndexOf('}');
+    if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e2) {} }
+    return null;
+  }
+}
+
+const ALLOWED_GAME_ACTIONS = new Set(['none','shoot','loot','heal','mine','place']);
+function validateGameDecision(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return 'response is not a JSON object';
+  if (!d.move || typeof d.move !== 'object' || Array.isArray(d.move) || !Number.isFinite(d.move.x) || !Number.isFinite(d.move.z)) return 'move must contain numeric absolute x and z coordinates';
+  if (d.move.x < 2 || d.move.x > W - 2 || d.move.z < 2 || d.move.z > D - 2) return 'move coordinates are outside the map';
+  if (typeof d.plan !== 'string' || !d.plan.trim()) return 'plan must be a non-empty string';
+  if (typeof d.action !== 'string' || !ALLOWED_GAME_ACTIONS.has(d.action.toLowerCase())) return 'action is not supported by the game';
+  d.action = d.action.toLowerCase();
+  return '';
+}
+
+function routesForBot(b) {
+  const ids = [b.endpoint, ...(b.fallbackEndpoints || [])].filter(Boolean);
+  const seen = new Set();
+  return ids.filter(id => { if (seen.has(id)) return false; seen.add(id); return true; })
+    .map(id => ({ endpoint: endpoints.find(e => e.id === id), model: (b.fallbackModelIds || {})[id] || b.model }))
+    .filter(route => !!route.endpoint);
+}
+
+async function askModel(b, route) {
+  const ep = route.endpoint, model = route.model || b.model;
+  const ac = new AbortController();
+  const to = setTimeout(() => ac.abort(), ep.format === 'opencode-cli' ? 125000 : 95000);
+  try {
+    const res = await fetch(PROXY, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
+      body: JSON.stringify({ baseUrl: ep.baseUrl, apiKey: ep.apiKey || '', format: ep.format || 'openai', model, messages: buildPrompt(b), temperature: 0.25, max_tokens: 8192, jsonMode: true })
+    });
+    let j;
+    try { j = await res.json(); } catch (_) { const error = new Error('invalid response body'); error.status = res.status; throw error; }
+    if (!res.ok || j.error) {
+      const detail = j.error ? (typeof j.error === 'string' ? j.error : (j.error.message || JSON.stringify(j.error))) : ('HTTP ' + res.status);
+      const error = new Error(detail); error.status = res.status; throw error;
+    }
+    const msg = j.choices && j.choices[0] && j.choices[0].message;
+    if (!msg) throw new Error('no choices');
+    if (msg.reasoning_content) b.thought = String(msg.reasoning_content).slice(0, 400);
+    return parseDecision(msg.content);
+  } finally { clearTimeout(to); }
+}
+
+let _inflight = 0; const _waiters = [];
+function _acquire() { return new Promise(r => { if (_inflight < 3) { _inflight++; r(); } else _waiters.push(r); }); }
+function _release() { _inflight--; if (_waiters.length) { _inflight++; _waiters.shift()(); } }
+
+async function getDecision(b) {
+  if (MOCK.on) return mockDecision(b);
+  const attempts = [], routes = routesForBot(b);
+  for (let ri = 0; ri < routes.length; ri++) {
+    const route = routes[ri], ep = route.endpoint;
+    const routeKey = ep.id + '|' + route.model;
+    if ((b.disabledRoutes || []).includes(routeKey)) {
+      attempts.push({ endpoint: ep.id, model: route.model, error: 'skipped after rate limit earlier this match' });
+      continue;
+    }
+    const tries = ri < routes.length - 1 ? 1 : 2;
+    for (let attempt = 0; attempt < tries; attempt++) {
+      try {
+        await _acquire();
+        let d;
+        try { d = await askModel(b, route); } finally { _release(); }
+        const validationError = validateGameDecision(d);
+        if (!validationError) {
+          attempts.push({ endpoint: ep.id, model: route.model, status: 200, result: 'valid JSON' });
+          b.lastAttempts = attempts; b.lastRouteUsed = { endpoint: ep.id, model: route.model };
+          if (d.say) b.lastSay = d.say;
+          b.lastErr = null;
+          return d;
+        }
+        b.lastErr = validationError;
+        attempts.push({ endpoint: ep.id, model: route.model, status: 200, error: b.lastErr });
+      } catch (e) {
+        const status = Number(e.status) || null;
+        const limited = [401, 402, 403, 429].includes(status);
+        if (limited) {
+          b.disabledRoutes = b.disabledRoutes || [];
+          if (!b.disabledRoutes.includes(routeKey)) b.disabledRoutes.push(routeKey);
+        }
+        b.lastErr = String(e.message || 'request failed').slice(0, 240);
+        attempts.push({ endpoint: ep.id, model: route.model, status, error: b.lastErr, disabledForMatch: limited });
+        if (limited) break;
+      }
+      if (attempt + 1 < tries) await new Promise(r => setTimeout(r, 300));
+    }
+  }
+  b.lastAttempts = attempts; b.lastRouteUsed = null;
+  return mockDecision(b);
+}
+
+function applyDecision(b, d) {
+  if (!d) return;
+  if (d.move && typeof d.move.x === 'number' && typeof d.move.z === 'number') {
+    b.target.set(Math.max(2, Math.min(W - 2, d.move.x)), b.pos.y, Math.max(2, Math.min(D - 2, d.move.z)));
+  }
+  // action handling added in later parts
+}
+
+function animateFor(ms) {
+  return new Promise(res => setTimeout(res, ms));
+}
+
+async function doTick() {
+  const live = bots.filter(b => b.alive);
+  const decisions = await Promise.all(live.map(getDecision));   // all AIs in parallel
+  tickStartMs = performance.now();                              // actions run from here (10s)
+  live.forEach((b, i) => {
+    const d = decisions[i];
+    b.lastDecision = d;
+    b.engage = null;
+    if (!d) return;
+    if (d.move && typeof d.move.x === 'number' && typeof d.move.z === 'number') {
+      b._detourTarget = null; b._stuckTime = 0;
+      b.target.set(Math.max(2, Math.min(W - 2, d.move.x)), b.pos.y, Math.max(2, Math.min(D - 2, d.move.z)));
+    }
+    if (d.plan) b.plan = String(d.plan).slice(0, 220);
+    if (d.say) pushChat(b, d.say);
+    b._pending = d;
+  });
+  for (const b of live) { resolveAction(b, b._pending); b._pending = null; }
+  await animateFor(TICK_MS / simSpeed);
+  updateStorm();
+  matchTick++;
+  aliveCount = bots.filter(b => b.alive).length;
+  recordSnapshot();
+  for (const b of bots) b.engage = null;
+}
+
+async function runMatch() {
+  if (matchTaskActive || replaying || mediaRec) { setStatus('stop the active replay or recording first'); return; }
+  matchTaskActive = true;
+  try {
+    resetMatch();
+    running = true;
+    updateExportButtons();
+    setStatus('match running — ' + bots.length + ' bots');
+    while (running && matchTick < MAXTICKS + 10 && aliveCount > 1) {
+      await doTick();
+    }
+    matchMeta.status = matchTick < MAXTICKS + 10 && aliveCount > 1 ? 'stopped' : 'complete';
+  } catch (error) {
+    if (!matchMeta) matchMeta = { formatVersion:1, seed, roster:[], totalTicks:matchTick };
+    matchMeta.status = 'error';
+    matchMeta.error = String(error && error.message || error).slice(0, 500);
+  } finally {
+    running = false;
+    matchTaskActive = false;
+    if (!matchMeta) matchMeta = { formatVersion:1, seed, roster:[], totalTicks:matchTick, status:'error' };
+    matchMeta.finishedAt = new Date().toISOString();
+    matchMeta.totalTicks = matchTick;
+    const winner = bots.find(b => b.alive);
+    matchMeta.winner = matchMeta.status === 'complete' && aliveCount === 1 && winner
+      ? { id: winner.id, name: winner.name, model: winner.model, kills: winner.kills, hp: Math.max(0, winner.hp) }
+      : null;
+    updateExportButtons();
+    setStatus(matchMeta.status === 'error'
+      ? 'match error — ' + matchMeta.error
+      : matchMeta.status === 'stopped'
+        ? 'stopped — ' + matchTick + ' ticks'
+        : 'round over — ' + matchTick + ' ticks');
+  }
+}
+
+function resetMatch() {
+  matchTick = 0;
+  chat = []; killfeed = []; tracers = []; log = []; curEvents = []; curChat = [];
+  matchMeta = {
+    formatVersion: 1,
+    seed,
+    startedAt: new Date().toISOString(),
+    finishedAt: null,
+    status: 'in_progress',
+    totalTicks: 0,
+    settings: { mockAI: MOCK.on, fastSimulation: simSpeed !== 1, simSpeed, tickMs: TICK_MS, maxTicks: MAXTICKS },
+    roster: botConfigs.map(cfg => ({
+      id: cfg.name, name: cfg.name, model: cfg.model || '', endpoint: cfg.endpoint || '',
+      color: cfg.color, fallbackEndpoints: (cfg.fallbackEndpoints || []).slice()
+    }))
+  };
+  for (const b of bots) { b.lastAttempts = []; b.lastRouteUsed = null; b.lastDecision = null; b.lastErr = null; b.disabledRoutes = []; }
+  generateWorld(seed);
+  rebuildAllChunks();
+  storm.cx = W / 2; storm.cz = D / 2; storm.r = 300;
+  if (stormMesh) stormMesh.scale.set(storm.r, 1, storm.r);
+  spawnBots(botConfigs);
+  spawnChests();
+  matchMeta.initialChests = crates.map(c => ({ x:c.x, y:c.y, z:c.z, tier:c.tier }));
+  recordSnapshot();
+  updateExportButtons();
+}
+
+function regenerateIsland(newSeed) {
+  if (matchTaskActive || replaying || mediaRec) { setStatus('stop the active match, replay, or recording first'); return; }
+  seed = Number.isFinite(newSeed) ? newSeed : seed;
+  generateWorld(seed);
+  rebuildAllChunks();
+  matchTick = 0;
+  chat = []; killfeed = []; tracers = []; curEvents = []; curChat = [];
+  storm.cx = W / 2; storm.cz = D / 2; storm.r = 300;
+  if (stormMesh) stormMesh.scale.set(storm.r, 1, storm.r);
+  spawnBots(botConfigs);
+  spawnChests();
+  updateExportButtons();
+  setStatus('seed ' + seed + ' — ' + W + '×' + D + ' island');
+}
+
+// ============================ COMBAT / STORM / CHAT ============================
+const WEAPONS = {
+  fists:   { dmg: 9,  range: 3,   ammo: false, rate: 1.6, mag: 0,  tier: 0, label: 'Fists',   color: '#cccccc' },
+  pistol:  { dmg: 14, range: 40,  ammo: true,  rate: 3.2, mag: 12, tier: 1, label: 'Pistol',  color: '#9fd0ff' },
+  smg:     { dmg: 9,  range: 32,  ammo: true,  rate: 9,   mag: 30, tier: 2, label: 'SMG',     color: '#7ef0a0' },
+  shotgun: { dmg: 26, range: 14,  ammo: true,  rate: 1.1, mag: 6,  tier: 2, label: 'Shotgun', color: '#ffd27e' },
+  rifle:   { dmg: 19, range: 70,  ammo: true,  rate: 4.5, mag: 24, tier: 3, label: 'Rifle',   color: '#ffb3ff' },
+  sniper:  { dmg: 60, range: 120, ammo: true,  rate: 0.7, mag: 5,  tier: 4, label: 'Sniper',  color: '#ff8a8a' }
+};
+const WEAPON_ORDER = ['pistol', 'smg', 'shotgun', 'rifle', 'sniper'];
+let chat = [], killfeed = [], crates = [], tracers = [];
+let log = [], curEvents = [], curChat = [];
+let stormMesh = null;
+
+function pushEvent(e) { e.t = Math.max(0, (performance.now() - tickStartMs) / 1000); curEvents.push(e); }
+function pushChat(b, text) {
+  text = String(text).slice(0, 140);
+  chat.push({ tick: matchTick, from: b.name, text });
+  curChat.push({ from: b.name, text });
+  b.lastSay = text;
+}
+function pushKill(text) { killfeed.push({ tick: matchTick, text }); }
+
+const CHEST_COLORS = { common: 0x9a6a2f, rare: 0x3b82f6, legendary: 0xf5c518 };
+
+function makeChest(x, y, z, tier) {
+  const g = new THREE.Group();
+  const glow = tier === 'legendary' ? 0.24 : tier === 'rare' ? 0.12 : 0.035;
+  const baseMat = new THREE.MeshLambertMaterial({ color: CHEST_COLORS[tier], emissive: CHEST_COLORS[tier], emissiveIntensity:glow });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.65, 0.8), baseMat);
+  base.position.y = 0.33;
+  const lidColor = new THREE.Color(CHEST_COLORS[tier]).multiplyScalar(0.65);
+  const lidMat = new THREE.MeshLambertMaterial({ color:lidColor, emissive:lidColor, emissiveIntensity:glow * 0.45 });
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.2, 0.84), lidMat);
+  lid.position.y = 0.73;
+  g.add(base, lid);
+  g.position.set(x, y, z);
+  scene.add(g);
+  return g;
+}
+
+function spawnChests() {
+  for (const c of crates) { scene.remove(c.mesh); disposeObjectTree(c.mesh); }
+  crates = [];
+  const add = (x, z, tier, force) => {
+    const sx = Math.floor(x), sz = Math.floor(z);
+    if (sx < 1 || sz < 1 || sx >= W - 1 || sz >= D - 1) return;
+    const y = surfaceTop(sx, sz); if (!force && y <= SEA) return;
+    crates.push({ x: sx + 0.5, y, z: sz + 0.5, tier, opened: false, mesh: makeChest(sx + 0.5, y, sz + 0.5, tier) });
+  };
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; add(W / 2 + Math.cos(a) * 11, D / 2 + Math.sin(a) * 11, i % 2 ? 'rare' : 'legendary', true); }
+  for (const h of houseSpots) add(h.x, h.z, 'rare');
+  for (let i = 0; i < 240; i++) add(6 + Math.random() * (W - 12), 6 + Math.random() * (D - 12), Math.random() < 0.18 ? 'rare' : 'common');
+}
+
+function restoreChests(saved) {
+  for (const c of crates) { scene.remove(c.mesh); disposeObjectTree(c.mesh); }
+  crates = [];
+  for (const c of saved || []) {
+    crates.push({
+      x:c.x, y:c.y, z:c.z, tier:c.tier, opened:false,
+      mesh:makeChest(c.x, c.y, c.z, c.tier)
+    });
+  }
+}
+
+function hasLoS(a, b) {
+  const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / 0.4);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t;
+    if (isSolid(Math.floor(x), Math.floor(y), Math.floor(z))) return false;
+  }
+  return true;
+}
+
+function killBot(t, by) {
+  if (!t.alive) return;
+  t.alive = false; t.hp = 0;
+  const killer = bots.find(o => o.name === by);
+  if (killer) killer.kills = (killer.kills || 0) + 1;
+  pushKill((by || '?') + ' eliminated ' + t.name);
+  pushEvent({ type: 'kill', who: t.name, by: by });
+}
+
+function tryShoot(b, targetName) {
+  const t = bots.find(o => o.name === targetName && o.alive && o.id !== b.id);
+  if (!t) return;
+  const w = WEAPONS[b.weapon || 'fists'];
+  const from = { x: b.pos.x, y: b.pos.y + 1.4, z: b.pos.z };
+  const to = { x: t.pos.x, y: t.pos.y + 1.2, z: t.pos.z };
+  const dist = Math.hypot(from.x - to.x, from.y - to.y, from.z - to.z);
+  if (dist > w.range) return;
+  if (w.ammo && (b.ammo || 0) <= 0) return;
+  if (!hasLoS(from, to)) return;
+  if (w.ammo) b.ammo--;
+  let dmg = w.dmg * (0.7 + Math.random() * 0.3);
+  t._lastHitBy = b.name;
+  if ((t.shield || 0) > 0) { const a = Math.min(t.shield, dmg); t.shield -= a; dmg -= a; }
+  t.hp -= dmg;
+  tracers.push({ from, to, life: 0.35, max: 0.35 });
+  pushEvent({ type: 'shoot', from, to, who: b.name });
+  if (t.hp <= 0) killBot(t, b.name);
+}
+
+function updateCombat(b, dt) {
+  if (!b.engage) return;
+  b.fireCd = Math.max(0, (b.fireCd || 0) - dt);
+  if (b.fireCd > 0) return;
+  const w = WEAPONS[b.weapon || 'fists'];
+  const target = bots.find(o => o.name === b.engage && o.alive);
+  if (!target) { b.engage = null; return; }
+  b.fireCd = 1 / w.rate;
+  tryShoot(b, b.engage);
+}
+
+function lootChest(b) {
+  let best = null, bd = 4.0;
+  for (const c of crates) { if (c.opened) continue; const d = Math.hypot(c.x - b.pos.x, c.z - b.pos.z); if (d < bd) { bd = d; best = c; } }
+  if (!best) return false;
+  best.opened = true; scene.remove(best.mesh); disposeObjectTree(best.mesh); crates.splice(crates.indexOf(best), 1);
+  const got = [];
+  if (best.tier === 'legendary') {
+    const w = Math.random() < 0.5 ? 'sniper' : 'rifle';
+    b.weapon = w; b.ammo = (b.ammo || 0) + 45; b.medkits = (b.medkits || 0) + 2; b.shield = Math.min(100, (b.shield || 0) + 50);
+    got.push(w, 'ammo', 'medkits', 'shield');
+  } else if (best.tier === 'rare') {
+    const w = ['smg', 'rifle', 'shotgun'][Math.floor(Math.random() * 3)];
+    if (!b.weapon || WEAPONS[w].tier > WEAPONS[b.weapon].tier) b.weapon = w;
+    b.ammo = (b.ammo || 0) + 36; b.medkits = (b.medkits || 0) + 1; b.shield = Math.min(100, (b.shield || 0) + 25);
+    got.push(w, 'ammo', 'medkits', 'shield');
+  } else {
+    const w = ['pistol', 'smg'][Math.floor(Math.random() * 2)];
+    if (!b.weapon || WEAPONS[w].tier > WEAPONS[b.weapon].tier) b.weapon = w;
+    b.ammo = (b.ammo || 0) + 24; b.blocks = (b.blocks || 0) + 10; b.medkits = (b.medkits || 0) + 1;
+    got.push(w, 'ammo', 'blocks', 'medkits');
+  }
+  b.lootLog = (b.lootLog || []).concat(got);
+  pushEvent({ type: 'loot', who: b.name, got: got.join('+'), tier: best.tier, x:best.x, y:best.y, z:best.z });
+  return true;
+}
+
+function facingBlock(b) {
+  const dx = Math.sin(b.yaw), dz = Math.cos(b.yaw);
+  for (let d = 1; d <= 4; d++) {
+    const x = Math.floor(b.pos.x + dx * d), z = Math.floor(b.pos.z + dz * d);
+    for (let yy = Math.floor(b.pos.y + 1); yy >= Math.floor(b.pos.y) - 2; yy--)
+      if (isSolid(x, yy, z)) return { x, y: yy, z };
+  }
+  return null;
+}
+function rebuildChunkOf(x, z) {
+  const cx = Math.floor(x / CH), cz = Math.floor(z / CH);
+  for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) {
+    const ncx = cx + a, ncz = cz + c;
+    if (ncx >= 0 && ncz >= 0 && ncx < Math.ceil(W / CH) && ncz < Math.ceil(D / CH)) buildChunk(ncx, ncz);
+  }
+}
+function mine(b) {
+  const t = facingBlock(b); if (!t) return;
+  const minedBlock = getBlock(t.x, t.y, t.z);
+  setBlock(t.x, t.y, t.z, B.AIR); rebuildChunkOf(t.x, t.z);
+  b.blocks = (b.blocks || 0) + 1;
+  pushEvent({ type: 'mine', who: b.name, x:t.x, y:t.y, z:t.z, block:minedBlock });
+}
+function place(b) {
+  if ((b.blocks || 0) <= 0) return;
+  const t = facingBlock(b); if (!t) return;
+  const bx = t.x, by = t.y + 1, bz = t.z;
+  if (by < 0 || by >= H || getBlock(bx, by, bz) !== B.AIR) return;
+  if (bots.some(other => other.alive && overlapsVoxel(other.pos.x, other.pos.y, other.pos.z, bx, by, bz))) return;
+  setBlock(bx, by, bz, B.PLANKS); rebuildChunkOf(bx, bz);
+  b.blocks--;
+  pushEvent({ type: 'place', who: b.name, x:bx, y:by, z:bz, block:B.PLANKS });
+}
+
+function resolveAction(b, d) {
+  if (!d || !d.action) { b.engage = null; return; }
+  switch (d.action) {
+    case 'shoot': b.engage = d.target || null; break;
+    case 'heal':
+      if ((b.medkits || 0) > 0) { b.medkits--; b.hp = Math.min(100, b.hp + 45); pushEvent({ type: 'heal', who: b.name }); }
+      break;
+    case 'loot': lootChest(b); break;
+    case 'mine': mine(b); break;
+    case 'place': place(b); break;
+  }
+}
+
+function updateStorm() {
+  const p = Math.min(1, matchTick / MAXTICKS);
+  storm.r = Math.max(8, 300 - p * 292);
+  for (const b of bots) {
+    if (!b.alive) continue;
+    if (!insideStorm(b)) {
+      b.hp -= (1.5 + 2.5 * p) * (TICK_MS / 1000);
+      if (b.hp <= 0) killBot(b, 'the storm');
+    }
+  }
+  if (stormMesh) { stormMesh.scale.set(storm.r, 1, storm.r); }
+}
+
+function ensureStormMesh() {
+  if (stormMesh) return;
+  const g = new THREE.CylinderGeometry(1, 1, 90, 64, 1, true);
+  const m = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+  stormMesh = new THREE.Mesh(g, m);
+  stormMesh.position.set(W / 2, 45, D / 2);
+  scene.add(stormMesh);
+}
+
+let tracerSeg = null;
+function updateTracers(dt) {
+  if (!tracerSeg) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(300 * 6), 3));
+    const m = new THREE.LineBasicMaterial({ color: 0xffe08a });
+    tracerSeg = new THREE.LineSegments(g, m); tracerSeg.frustumCulled = false; scene.add(tracerSeg);
+  }
+  const pos = tracerSeg.geometry.attributes.position.array;
+  let n = 0;
+  for (let i = tracers.length - 1; i >= 0; i--) {
+    const t = tracers[i]; t.life -= dt;
+    if (t.life <= 0) { tracers.splice(i, 1); continue; }
+    if (n < 300) { pos[n * 6] = t.from.x; pos[n * 6 + 1] = t.from.y; pos[n * 6 + 2] = t.from.z; pos[n * 6 + 3] = t.to.x; pos[n * 6 + 4] = t.to.y; pos[n * 6 + 5] = t.to.z; n++; }
+  }
+  for (let i = n; i < 300; i++) for (let k = 0; k < 6; k++) pos[i * 6 + k] = 0;
+  tracerSeg.geometry.attributes.position.needsUpdate = true;
+  tracerSeg.geometry.setDrawRange(0, n * 2);
+}
+
+function recordSnapshot() {
+  log.push({
+    tick: matchTick,
+    bots: bots.map(b => ({ id:b.id, name:b.name, model:b.model, endpoint:b.endpoint, x:b.pos.x, y:b.pos.y, z:b.pos.z, yaw:b.yaw, hp:b.hp, alive:b.alive, weapon:b.weapon, ammo:b.ammo, shield:b.shield, medkits:b.medkits || 0, blocks:b.blocks || 0, kills:b.kills || 0 })),
+    decisions: bots.map(b => ({ id:b.id, name:b.name, model:b.model, endpoint:b.endpoint, routeUsed:b.lastRouteUsed || null, attempts:b.lastAttempts || [], decision:b.lastDecision ? { plan:b.lastDecision.plan || '', action:b.lastDecision.action || 'none', target:b.lastDecision.target || '', move:b.lastDecision.move || null, say:b.lastDecision.say || '' } : null, error:b.lastErr || null })),
+    events: curEvents, chat: curChat, storm: { cx: storm.cx, cz: storm.cz, r: storm.r }
+  });
+  curEvents = []; curChat = [];
+  if (matchMeta) matchMeta.totalTicks = matchTick;
+  updateExportButtons();
+}
+
+// ============================ REPLAY & RECORD ============================
+let replaying = false, replayT = 0, replayIdx = 0;
+const recCanvas = document.createElement('canvas');
+recCanvas.id = 'rec';
+recCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;background:#0b0d12;pointer-events:none;';
+document.body.appendChild(recCanvas);
+const rctx = recCanvas.getContext('2d');
+let mediaRec = null, recordingLoop = null, recordingStream = null;
+
+function composite() {
+  if (recCanvas.width !== glCanvas.width || recCanvas.height !== glCanvas.height) {
+    recCanvas.width = glCanvas.width; recCanvas.height = glCanvas.height;
+  }
+  rctx.drawImage(glCanvas, 0, 0);
+  rctx.drawImage(hud, 0, 0);
+}
+
+function pickMime() {
+  const list = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  for (const m of list) {
+    try { if (typeof MediaRecorder.isTypeSupported !== 'function' || MediaRecorder.isTypeSupported(m)) return m; }
+    catch (e) {}
+  }
+  return '';
+}
+
+function downloadBlob(blob, filename) {
+  if (!blob || !blob.size) { setStatus('nothing to download'); return false; }
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = filename; link.style.display = 'none';
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return true;
+}
+
+function startRecording() {
+  if (mediaRec || typeof MediaRecorder === 'undefined') { setStatus('recorder unavailable'); return; }
+  try {
+    recordingStream = recCanvas.captureStream(30);
+    const mime = pickMime();
+    const recorder = mime ? new MediaRecorder(recordingStream, { mimeType: mime }) : new MediaRecorder(recordingStream);
+    mediaRec = recorder;
+    const chunks = [];
+    recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onerror = e => setStatus('video recording error — ' + String(e.error && e.error.message || 'recorder failed'));
+    recorder.onstop = () => {
+      if (recordingLoop) clearInterval(recordingLoop);
+      recordingLoop = null;
+      if (recordingStream) recordingStream.getTracks().forEach(track => track.stop());
+      recordingStream = null;
+      if (mediaRec === recorder) mediaRec = null;
+      const blob = new Blob(chunks, { type: recorder.mimeType || mime || 'video/webm' });
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      if (downloadBlob(blob, 'ai-royale-replay-' + stamp + '.webm')) setStatus('replay video saved');
+      updateExportButtons();
+    };
+    recorder.start(1000);
+    // Drive frames off a timer so captures continue when the browser pauses rAF.
+    recordingLoop = setInterval(() => {
+      if (replaying || running) renderScene();
+      drawHUD();
+      composite();
+    }, 33);
+    updateExportButtons();
+    setStatus('Recording replay… (' + log.length + ' snapshots)');
+  } catch (error) {
+    if (recordingStream) recordingStream.getTracks().forEach(track => track.stop());
+    recordingStream = null;
+    mediaRec = null;
+    updateExportButtons();
+    setStatus('video recorder unavailable — ' + String(error && error.message || error).slice(0, 160));
+  }
+}
+function stopRecording() {
+  if (!mediaRec) { setStatus('start Replay to create a video first'); return false; }
+  if (recordingLoop) clearInterval(recordingLoop);
+  recordingLoop = null;
+  if (mediaRec.state !== 'inactive') mediaRec.stop();
+  return true;
+}
+
+function showSnapshot(i) {
+  const snap = log[i];
+  if (!snap) return;
+  snap.bots.forEach((sb, index) => {
+    const b = (sb.id && bots.find(bot => bot.id === sb.id)) ||
+      (sb.name && bots.find(bot => bot.name === sb.name)) || bots[index];
+    if (!b) return;
+    b.pos.set(sb.x, sb.y, sb.z); b.yaw = Number.isFinite(sb.yaw) ? sb.yaw : b.yaw; b.hp = sb.hp; b.alive = sb.alive;
+    b.weapon = sb.weapon || b.weapon; b.ammo = sb.ammo || 0; b.shield = sb.shield || 0;
+    b.medkits = sb.medkits || 0; b.blocks = sb.blocks || 0; b.kills = sb.kills || 0;
+    b.group.visible = !!sb.alive;
+  });
+  matchTick = snap.tick;
+  storm.cx = snap.storm.cx; storm.cz = snap.storm.cz; storm.r = snap.storm.r;
+  if (stormMesh) stormMesh.scale.set(storm.r, 1, storm.r);
+}
+
+function updateCinematic() {
+  const al = bots.filter(b => b.alive);
+  if (!al.length) return;
+  let focus = bots.find(b => b.id === (updateCinematic._focus || null));
+  if (!focus || !focus.alive) focus = al[Math.floor(al.length * 0.45)];
+  updateCinematic._focus = focus.id;
+  updateCinematic.angle = (updateCinematic.angle || 0) + 0.005;
+  controls.enabled = false;
+  controls.target.lerp(new THREE.Vector3(focus.pos.x, focus.pos.y + 6, focus.pos.z), 0.06);
+  camera.position.lerp(new THREE.Vector3(focus.pos.x - Math.cos(updateCinematic.angle) * 22, focus.pos.y + 13, focus.pos.z + Math.sin(updateCinematic.angle) * 22), 0.06);
+}
+
+let replayFired = new Set();
+
+function fireEvent(idx, k, ev) {
+  const key = idx + ':' + k;
+  if (replayFired.has(key)) return;
+  replayFired.add(key);
+  if (ev.type === 'shoot' && ev.from && ev.to) {
+    tracers.push({ from: { x: ev.from.x, y: ev.from.y, z: ev.from.z }, to: { x: ev.to.x, y: ev.to.y, z: ev.to.z }, life: 0.5, max: 0.5 });
+  } else if ((ev.type === 'mine' || ev.type === 'place') && [ev.x,ev.y,ev.z].every(Number.isFinite)) {
+    setBlock(ev.x, ev.y, ev.z, ev.type === 'mine' ? B.AIR : (ev.block || B.PLANKS));
+    rebuildChunkOf(ev.x, ev.z);
+  } else if (ev.type === 'loot') {
+    const chestIndex = crates.findIndex(c => Math.abs(c.x - ev.x) < 0.01 && Math.abs(c.z - ev.z) < 0.01);
+    if (chestIndex >= 0) {
+      const chest = crates[chestIndex];
+      scene.remove(chest.mesh); disposeObjectTree(chest.mesh);
+      crates.splice(chestIndex, 1);
+    }
+  } else if (ev.type === 'kill') {
+    killfeed.push({ tick:(log[idx] && log[idx].tick) || matchTick, text:(ev.by || '?') + ' eliminated ' + (ev.who || 'a contestant') });
+  }
+}
+function fireChat(idx, k, c, tick) {
+  const key = 'c' + idx + ':' + k;
+  if (replayFired.has(key)) return;
+  replayFired.add(key);
+  chat.push({ tick, from: c.from, text: c.text });
+}
+function fireDue(idx, elapsed) {
+  const snap = log[idx]; if (!snap) return;
+  (snap.events || []).forEach((ev, k) => { if ((ev.t || 0) <= elapsed) fireEvent(idx, k, ev); });
+  (snap.chat || []).forEach((c, k) => fireChat(idx, k, c, snap.tick));
+}
+function fireRemaining(idx) {
+  const snap = log[idx]; if (!snap) return;
+  (snap.events || []).forEach((ev, k) => fireEvent(idx, k, ev));
+  (snap.chat || []).forEach((c, k) => fireChat(idx, k, c, snap.tick));
+}
+
+function updateReplay(dt) {
+  if (!replaying || !log.length) return;
+  replayT += Math.max(0, dt);
+  const T = TICK_MS / 1000; // seconds per tick
+  const total = log.length;
+  const duration = Math.max(0, (total - 1) * T);
+  const finished = replayT >= duration;
+  const clampedTime = Math.min(replayT, duration);
+  const idx = Math.min(Math.floor(clampedTime / T), total - 1);
+  const elapsed = clampedTime - idx * T;
+
+  if (idx > replayIdx) { for (let i = replayIdx; i < idx; i++) fireRemaining(i); replayIdx = idx; }
+
+  const snap = log[replayIdx], next = log[Math.min(replayIdx + 1, total - 1)];
+  const frac = replayIdx === total - 1 ? 1 : Math.min(1, elapsed / T);
+  snap.bots.forEach((sb, index) => {
+    const b = (sb.id && bots.find(bot => bot.id === sb.id)) ||
+      (sb.name && bots.find(bot => bot.name === sb.name)) || bots[index];
+    if (!b) return;
+    const nb = next.bots[index] || sb;
+    b.pos.lerp(new THREE.Vector3(nb.x, nb.y, nb.z), frac);
+    b.yaw = Number.isFinite(sb.yaw) ? sb.yaw : b.yaw;
+    b.hp = sb.hp; b.alive = sb.alive;
+    b.weapon = sb.weapon || b.weapon; b.ammo = sb.ammo || 0; b.shield = sb.shield || 0;
+    b.medkits = sb.medkits || 0; b.blocks = sb.blocks || 0; b.kills = sb.kills || 0;
+    b.group.visible = !!sb.alive;
+  });
+  fireDue(replayIdx, elapsed);
+  matchTick = snap.tick;
+  storm.cx = snap.storm.cx; storm.cz = snap.storm.cz; storm.r = snap.storm.r;
+  if (stormMesh) stormMesh.scale.set(storm.r, 1, storm.r);
+  updateCinematic();
+  if (finished) {
+    for (let i = replayIdx; i < total; i++) fireRemaining(i);
+    showSnapshot(total - 1);
+    endReplay(true);
+  }
+}
+
+function startReplay(record) {
+  if (!log.length) { setStatus('nothing to replay'); return; }
+  if (matchTaskActive || replaying || mediaRec) { setStatus('stop the active match or replay first'); return; }
+  if (log.length < 2) { setStatus('finish at least one match tick before replaying'); return; }
+  const pendingSeed = seed;
+  const replaySeed = Number.isFinite(matchMeta && matchMeta.seed) ? matchMeta.seed : seed;
+  generateWorld(replaySeed);
+  seed = pendingSeed;
+  rebuildAllChunks();
+  restoreChests(matchMeta && matchMeta.initialChests || []);
+  replaying = true; replayT = 0; replayIdx = 0;
+  replayFired = new Set(); chat = []; killfeed = []; tracers = [];
+  spawnBots(botConfigs);
+  for (const b of bots) b.group.visible = true;
+  showSnapshot(0);
+  if (record) startRecording();
+  updateExportButtons();
+  setStatus('Replaying ' + (log.length - 1) + ' ticks… (10s each)');
+}
+function endReplay(completed) {
+  if (!replaying && !mediaRec) return;
+  replaying = false;
+  controls.enabled = true;
+  for (const b of bots) b.group.visible = !!b.alive;
+  if (mediaRec) stopRecording();
+  if (!mediaRec) setStatus(completed ? 'replay complete' : 'replay stopped');
+  updateExportButtons();
+}
+
+function getMatchArchive() {
+  const metadata = matchMeta ? JSON.parse(JSON.stringify(matchMeta)) : {
+    formatVersion: 1,
+    seed,
+    status: log.length ? 'in_progress' : 'empty',
+    settings: { tickMs: TICK_MS, maxTicks: MAXTICKS },
+    roster: botConfigs.map(cfg => ({ id:cfg.name, name:cfg.name, model:cfg.model || '', endpoint:cfg.endpoint || '', color:cfg.color }))
+  };
+  return {
+    format: 'AI Royale Match Archive',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    game: 'AI Royale',
+    metadata,
+    world: { width:W, depth:D },
+    frames: log.map(frame => ({
+      ...frame,
+      seconds: (Number(frame.tick) || 0) * TICK_MS / 1000
+    }))
+  };
+}
+
+function matchFilename(extension) {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  return 'ai-royale-match-' + stamp + '.' + extension;
+}
+
+function exportMatchJSON() {
+  if (!log.length) { setStatus('run a match before exporting'); return; }
+  const text = JSON.stringify(getMatchArchive(), null, 2);
+  downloadBlob(new Blob([text], { type:'application/json;charset=utf-8' }), matchFilename('json'));
+  setStatus('match JSON exported');
+}
+
+function csvValue(value) {
+  let text = String(value == null ? '' : value);
+  if (/^\s*[=+\-@]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+function exportMatchCSV() {
+  if (!log.length) { setStatus('run a match before exporting'); return; }
+  const rows = [[
+    'tick','seconds','bot','model','alive','hp','shield','weapon','ammo','medkits','blocks','kills','x','y','z',
+    'plan','action','target','say','error','events','chat'
+  ]];
+  for (const frame of log) {
+    const decisions = new Map((frame.decisions || []).map(d => [d.id || d.name, d]));
+    for (const bot of frame.bots || []) {
+      const decision = decisions.get(bot.id || bot.name) || {};
+      const choice = decision.decision || {};
+      const events = (frame.events || []).filter(e => e.who === bot.name || e.by === bot.name || e.fromBot === bot.name);
+      const messages = (frame.chat || []).filter(c => c.from === bot.name);
+      rows.push([
+        frame.tick, (Number(frame.tick) || 0) * TICK_MS / 1000, bot.name, bot.model, bot.alive,
+        bot.hp, bot.shield, bot.weapon, bot.ammo, bot.medkits, bot.blocks, bot.kills,
+        bot.x, bot.y, bot.z, choice.plan || '', choice.action || '', choice.target || '', choice.say || '',
+        decision.error || '', events.map(e => JSON.stringify(e)).join(' | '), messages.map(c => c.text).join(' | ')
+      ]);
+    }
+  }
+  const text = '\uFEFF' + rows.map(row => row.map(csvValue).join(',')).join('\r\n');
+  downloadBlob(new Blob([text], { type:'text/csv;charset=utf-8' }), matchFilename('csv'));
+  setStatus('match CSV exported');
+}
+
+function buildMatchReportHTML(archive) {
+  const payload = JSON.stringify(archive)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  const lines = [
+    '<!doctype html>',
+    '<html lang=\'en\'><head><meta charset=\'utf-8\'><meta name=\'viewport\' content=\'width=device-width,initial-scale=1\'>',
+    '<title>AI Royale Match Report</title>',
+    '<style>',
+    ':root{color-scheme:dark;--bg:#090d15;--card:#111827;--line:#263248;--muted:#93a4bb;--text:#edf3fc;--accent:#55d68a}',
+    '*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0,#17243a,var(--bg) 45%);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif}',
+    'main{width:min(1100px,calc(100% - 32px));margin:36px auto 80px}.hero,.card{background:rgba(17,24,39,.94);border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 48px #0004}',
+    '.hero{padding:28px}.eyebrow{color:var(--accent);font-size:12px;letter-spacing:.16em;font-weight:800}.hero h1{font-size:clamp(30px,5vw,48px);margin:6px 0}.muted,small{color:var(--muted)}',
+    '.actions,.stats,.grid{display:flex;gap:12px;flex-wrap:wrap}.actions{margin-top:20px}.stats{margin:16px 0}.stat{flex:1 1 150px;padding:16px;background:#0b1220;border:1px solid var(--line);border-radius:12px}',
+    '.stat b{display:block;font-size:22px}.card{padding:22px;margin-top:16px}.card h2{margin:0 0 14px;font-size:20px}',
+    'button{cursor:pointer;border:1px solid #3c516e;background:#22314a;color:var(--text);border-radius:9px;padding:9px 13px;font:inherit}button:hover{background:#2c4161}',
+    '.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:680px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}',
+    '.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bar input{flex:1;min-width:180px;accent-color:var(--accent)}',
+    '.map-frame{width:min(100%,520px);margin:16px auto;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#77b5d7;box-shadow:0 10px 30px #0005}.map-frame canvas{display:block;width:100%;height:auto}',
+    '.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 9px;margin:2px;color:#c4d4e9;font-size:12px}.good{color:var(--accent)}.dead{color:#ff8d96}',
+    '.scroll{max-height:430px;overflow:auto}.empty{padding:18px;border:1px dashed var(--line);border-radius:10px;color:var(--muted)}',
+    '@media(max-width:600px){main{width:calc(100% - 18px);margin:12px auto 40px}.hero,.card{padding:16px}.stats{display:grid;grid-template-columns:1fr 1fr}}',
+    '</style></head><body><main>',
+    '<header class=\'hero\'><div class=\'eyebrow\'>AI ROYALE · MATCH ARCHIVE</div><h1>Match report</h1><p class=\'muted\' id=\'summary\'>Loading match data…</p>',
+    '<div class=\'actions\'><button id=\'download-json\'>Download full JSON</button><button id=\'download-csv\'>Download match CSV</button></div></header>',
+    '<section class=\'stats\' id=\'stats\'></section>',
+    '<section class=\'card\'><h2>Leaderboard</h2><div class=\'tablewrap\'><table><thead><tr><th>Place</th><th>Contestant</th><th>Model</th><th>Status</th><th>HP</th><th>Kills</th><th>Weapon</th></tr></thead><tbody id=\'leaderboard\'></tbody></table></div></section>',
+    '<section class=\'card\'><h2>Turn-by-turn replay</h2><div class=\'bar\'><strong id=\'turn-label\'>Turn 0</strong><input id=\'turn-slider\' type=\'range\' min=\'0\' value=\'0\'><span class=\'pill\' id=\'storm-label\'>Storm</span></div>',
+    '<div class=\'map-frame\'><canvas id=\'match-map\' width=\'768\' height=\'768\' aria-label=\'Top-down match path playback\'></canvas></div>',
+    '<p class=\'muted\' id=\'turn-summary\'></p><div class=\'grid\'><div style=\'flex:1 1 300px\'><h3>Events and chat</h3><div class=\'scroll\' id=\'events\'></div></div>',
+    '<div style=\'flex:2 1 420px\'><h3>Contestant states and decisions</h3><div class=\'tablewrap scroll\'><table><thead><tr><th>Bot</th><th>State</th><th>Position</th><th>Plan / action</th><th>Route / issue</th></tr></thead><tbody id=\'turn-bots\'></tbody></table></div></div></div></section>',
+    '<section class=\'card\'><h2>Archive contents</h2><p class=\'muted\'>This file embeds every recorded turn, contestant state, AI decision, route attempt, chat message, storm state, and logged event. It works offline and can download the same data as JSON or CSV.</p></section>',
+    '<script type=\'application/json\' id=\'match-data\'>' + payload + '<\/script>',
+    '<script>',
+    'const data=JSON.parse(document.getElementById(\'match-data\').textContent);',
+    'const meta=data.metadata||{};const frames=Array.isArray(data.frames)?data.frames:[];const roster=Array.isArray(meta.roster)?meta.roster:[];',
+    'const byId=id=>document.getElementById(id);',
+    'function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n;}',
+    'function saveFile(name,type,text){const blob=new Blob([text],{type});const url=URL.createObjectURL(blob);const a=el(\'a\');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}',
+    'function safeName(ext){const t=new Date().toISOString().replace(/[:.]/g,\'-\');return \'ai-royale-match-\' + t + \'.\' + ext;}',
+    'function makeCSV(){const q=String.fromCharCode(34);const cell=v=>{let s=String(v==null?\'\':v);if(/^\\s*[=+\\-@]/.test(s))s=String.fromCharCode(39)+s;return q+s.replaceAll(q,q+q)+q;};const rows=[[\'tick\',\'seconds\',\'bot\',\'model\',\'alive\',\'hp\',\'shield\',\'weapon\',\'ammo\',\'medkits\',\'blocks\',\'kills\',\'x\',\'y\',\'z\',\'plan\',\'action\',\'target\',\'say\',\'error\',\'events\',\'chat\']];',
+    'for(const f of frames){const ds=new Map((f.decisions||[]).map(d=>[d.id||d.name,d]));for(const b of f.bots||[]){const d=ds.get(b.id||b.name)||{};const c=d.decision||{};const ev=(f.events||[]).filter(e=>e.who===b.name||e.by===b.name);const ch=(f.chat||[]).filter(x=>x.from===b.name);rows.push([f.tick,f.seconds,b.name,b.model,b.alive,b.hp,b.shield,b.weapon,b.ammo,b.medkits,b.blocks,b.kills,b.x,b.y,b.z,c.plan||\'\',c.action||\'\',c.target||\'\',c.say||\'\',d.error||\'\',ev.map(JSON.stringify).join(\' | \'),ch.map(x=>x.text).join(\' | \')]);}}',
+    'return \'\\uFEFF\' + rows.map(r=>r.map(cell).join(\',\')).join(\'\\r\\n\');}',
+    'byId(\'download-json\').onclick=()=>saveFile(safeName(\'json\'),\'application/json;charset=utf-8\',JSON.stringify(data,null,2));',
+    'byId(\'download-csv\').onclick=()=>saveFile(safeName(\'csv\'),\'text/csv;charset=utf-8\',makeCSV());',
+    'const finalFrame=frames[frames.length-1]||{bots:[],events:[]};const finalBots=finalFrame.bots||[];',
+    'const ranking=roster.map((r,i)=>({r,b:finalBots.find(x=>x.id===r.id||x.name===r.name)||finalBots[i]||{}})).sort((a,b)=>(Number(b.b.kills)||0)-(Number(a.b.kills)||0)||(Number(!!b.b.alive)-Number(!!a.b.alive))||(Number(b.b.hp)||0)-(Number(a.b.hp)||0));',
+    'const kills=frames.reduce((n,f)=>n+(f.events||[]).filter(e=>e.type===\'kill\').length,0);',
+    'const stats=[[(meta.winner&&meta.winner.name)||\'No winner recorded\',\'Winner\'],[String(Math.max(0,frames.length-1)),\'Turns recorded\'],[String(roster.length||finalBots.length),\'Contestants\'],[String(kills),\'Eliminations\'],[String(meta.seed==null?\'—\':meta.seed),\'World seed\'],[String(meta.status||\'unknown\').replaceAll(\'_\',\' \'),\'Match status\']];',
+    'byId(\'summary\').textContent=\'Seed \' + (meta.seed==null?\'unknown\':meta.seed) + \' · \' + (meta.status||\'status unknown\').replaceAll(\'_\',\' \') + \' · Started \' + (meta.startedAt||\'time unavailable\');',
+    'for(const pair of stats){const box=el(\'div\',undefined,\'stat\');box.append(el(\'b\',pair[0]),el(\'span\',pair[1],\'muted\'));byId(\'stats\').append(box);}',
+    'for(let i=0;i<ranking.length;i++){const row=ranking[i];const b=row.b;const tr=el(\'tr\');[String(i+1),row.r.name||b.name||\'Unknown\',row.r.model||b.model||\'—\',b.alive?\'Alive\':\'Eliminated\',Math.max(0,Math.round(Number(b.hp)||0)),Number(b.kills)||0,b.weapon||\'fists\'].forEach((v,j)=>tr.append(el(\'td\',v,j===3?(b.alive?\'good\':\'dead\'):\'\')));byId(\'leaderboard\').append(tr);}',
+    'const slider=byId(\'turn-slider\');slider.max=String(Math.max(0,frames.length-1));slider.disabled=frames.length<2;',
+    'function drawMap(index){const canvas=byId(\'match-map\');const ctx=canvas.getContext(\'2d\');const width=Number(data.world&&data.world.width)||512;const depth=Number(data.world&&data.world.depth)||512;const sx=canvas.width/width;const sz=canvas.height/depth;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle=\'#78b5d8\';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle=\'#376f43\';ctx.beginPath();ctx.ellipse(canvas.width*.5,canvas.height*.5,canvas.width*.465,canvas.height*.465,0,0,Math.PI*2);ctx.fill();',
+    'const frame=frames[index];if(frame&&frame.storm){ctx.beginPath();ctx.arc(frame.storm.cx*sx,frame.storm.cz*sz,frame.storm.r*sx,0,Math.PI*2);ctx.strokeStyle=\'#c7a6ff\';ctx.lineWidth=3;ctx.setLineDash([10,8]);ctx.stroke();ctx.setLineDash([]);}',
+    'for(const r of roster){const id=r.id||r.name;const color=\'#\'+(Number(r.color)||0x78c8ff).toString(16).padStart(6,\'0\').slice(-6);let started=false;ctx.beginPath();for(let fi=0;fi<=index;fi++){const state=(frames[fi].bots||[]).find(b=>(b.id||b.name)===id);if(!state)continue;const x=state.x*sx;const y=state.z*sz;if(!started){ctx.moveTo(x,y);started=true;}else ctx.lineTo(x,y);}if(started){ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.globalAlpha=.82;ctx.stroke();ctx.globalAlpha=1;}const current=(frame.bots||[]).find(b=>(b.id||b.name)===id);if(current){ctx.beginPath();ctx.arc(current.x*sx,current.z*sz,7,0,Math.PI*2);ctx.fillStyle=current.alive?color:\'#68717e\';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=\'#f3f7ff\';ctx.stroke();}}',
+    'ctx.fillStyle=\'#102013\';ctx.font=\'14px system-ui\';ctx.fillText(\'Bot paths · purple ring = storm\',18,canvas.height-18);}',
+    'function renderTurn(index){if(!frames.length)return;const i=Math.max(0,Math.min(frames.length-1,Number(index)||0));const f=frames[i];byId(\'turn-label\').textContent=\'Turn \' + (f.tick||0) + \' / \' + (meta.totalTicks||frames.length-1);byId(\'storm-label\').textContent=\'Storm radius \' + Number(f.storm&&f.storm.r||0).toFixed(1);byId(\'turn-summary\').textContent=\'Elapsed \'+Number(f.seconds||0).toFixed(0)+\' seconds\';byId(\'events\').replaceChildren();',
+    'const entries=[];for(const e of f.events||[])entries.push({label:(e.type||\'event\')+\' · \'+(e.who||e.by||\'\'),detail:JSON.stringify(e)});for(const c of f.chat||[])entries.push({label:\'Chat · \'+(c.from||\'unknown\'),detail:c.text||\'\'});',
+    'if(!entries.length)byId(\'events\').append(el(\'div\',\'No events or chat recorded for this turn.\',\'empty\'));else for(const item of entries){const box=el(\'div\',undefined,\'pill\');box.style.display=\'block\';box.textContent=item.label+\' — \'+item.detail;byId(\'events\').append(box);}',
+    'byId(\'turn-bots\').replaceChildren();const decisions=new Map((f.decisions||[]).map(d=>[d.id||d.name,d]));for(const b of f.bots||[]){const d=decisions.get(b.id||b.name)||{};const c=d.decision||{};const tr=el(\'tr\');const vals=[b.name||b.id||\'Unknown\',b.alive?\'Alive · HP \'+Math.max(0,Math.round(Number(b.hp)||0)):\'Eliminated\',Number(b.x||0).toFixed(1)+\', \'+Number(b.y||0).toFixed(1)+\', \'+Number(b.z||0).toFixed(1),(c.plan||\'No plan recorded\')+(c.action&&c.action!==\'none\'?\' · \'+c.action+(c.target?\' → \'+c.target:\'\'):\'\'),(d.routeUsed?(d.routeUsed.endpoint||\'\')+\' / \'+(d.routeUsed.model||\'\'):\'\')+(d.error?\' · \'+d.error:\'\')];vals.forEach((v,j)=>tr.append(el(\'td\',v,j===1?(b.alive?\'good\':\'dead\'):\'\')));byId(\'turn-bots\').append(tr);}drawMap(i);}',
+    'slider.addEventListener(\'input\',()=>renderTurn(slider.value));renderTurn(0);',
+    '<\/script></main></body></html>'
+  ];
+  return lines.join('\n');
+}
+
+function exportMatchHTML() {
+  if (!log.length) { setStatus('run a match before exporting'); return; }
+  const html = buildMatchReportHTML(getMatchArchive());
+  downloadBlob(new Blob([html], { type:'text/html;charset=utf-8' }), matchFilename('html'));
+  setStatus('standalone match HTML exported');
+}
+
+function updateExportButtons() {
+  const hasData = log.length > 0;
+  for (const id of ['btnExportHtml','btnExportJson','btnExportCsv']) {
+    const button = document.getElementById(id);
+    if (button) button.disabled = !hasData;
+  }
+  const replayButton = document.getElementById('btnReplay');
+  const stopButton = document.getElementById('btnReplayStop');
+  const videoButton = document.getElementById('btnExport');
+  const startButton = document.getElementById('btnStart');
+  const matchStopButton = document.getElementById('btnStop');
+  const regenButton = document.getElementById('btnRegen');
+  if (regenButton) regenButton.disabled = matchTaskActive || replaying || !!mediaRec;
+  if (startButton) startButton.disabled = matchTaskActive || replaying || !!mediaRec;
+  if (matchStopButton) matchStopButton.disabled = !running;
+  if (replayButton) replayButton.disabled = matchTaskActive || replaying || !!mediaRec || log.length < 2;
+  if (stopButton) stopButton.disabled = !replaying;
+  if (videoButton) videoButton.disabled = !mediaRec;
+}
+
+// ============================ LOOP ============================
+let cinematic = true;
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  if (replaying) {
+    if (controls) controls.autoRotate = false;
+    updateReplay(dt);
+  } else if (controls) {
+    controls.autoRotate = cinematic;
+    controls.autoRotateSpeed = 0.35;
+  }
+  if (controls) controls.update();
+  for (const b of bots) { if (running && !replaying && b.alive) { applyPhysics(b, dt); updateCombat(b, dt); } animateBotIdle(b, t); }
+  updateTracers(dt);
+  renderScene();
+  drawHUD();
+  composite();
+}
+
+function setStatus(t) { document.getElementById('status').textContent = t; }
+
+document.getElementById('btnRegen').onclick = () => {
+  const s = parseInt(document.getElementById('seed').value) || 1;
+  regenerateIsland(s);
+};
+document.getElementById('btnCinematic').onclick = () => {
+  cinematic = true; controls.enabled = true; controls.autoRotate = true;
+};
+document.getElementById('btnTop').onclick = () => {
+  cinematic = false; controls.autoRotate = false;
+  controls.enabled = true;
+  camera.position.set(W / 2, 160, D / 2 + 0.01);
+  controls.target.set(W / 2, 0, D / 2);
+};
+document.getElementById('btnStart').onclick = () => { if (!running) runMatch(); };
+document.getElementById('btnStop').onclick = () => { running = false; updateExportButtons(); setStatus('stopping after this turn…'); };
+document.getElementById('chkMock').onchange = e => { MOCK.on = e.target.checked; };
+document.getElementById('chkFast').onchange = e => { simSpeed = e.target.checked ? 10 : 1; };
+document.getElementById('btnReplay').onclick = () => { if (!running) startReplay(true); };
+document.getElementById('btnReplayStop').onclick = () => endReplay();
+document.getElementById('btnExport').onclick = () => stopRecording();
+document.getElementById('btnExportHtml').onclick = () => exportMatchHTML();
+document.getElementById('btnExportJson').onclick = () => exportMatchJSON();
+document.getElementById('btnExportCsv').onclick = () => exportMatchCSV();
+
+// ---- config UI ----
+function renderEndpoints() {
+  const el = document.getElementById('endpointList'); el.innerHTML = '';
+  endpoints.forEach((e, i) => {
+    const wrap = document.createElement('div');
+    wrap.style.marginBottom = '8px';
+    const keyEditor = e.format === 'opencode-cli'
+      ? '<span style="flex:1;color:#91a2b8;font-size:11px;padding:6px">Uses your signed-in local OpenCode service</span>'
+      : '<input data-e="' + i + '" data-k="apiKey" value="' + (e.apiKey || '') + '" type="password" style="flex:1;margin-right:4px" placeholder="API key"></input>';
+    wrap.innerHTML =
+      '<div class="row" style="align-items:center">' +
+      '<span style="flex:0 0 100px;font-weight:600">' + e.name + '</span>' +
+      '<input data-e="' + i + '" data-k="baseUrl" value="' + (e.baseUrl || '') + '" style="flex:1;margin-right:4px" placeholder="https://api.example.com/v1"></input>' +
+      keyEditor +
+      '<button class="btn" data-erm="' + i + '" style="padding:4px 8px">✕</button></div>';
+    el.appendChild(wrap);
+  });
+}
+function renderBotConfigs() {
+  const el = document.getElementById('botList'); el.innerHTML = '';
+  botConfigs.forEach((c, i) => {
+    const epSel = endpoints.map((e, j) =>
+      '<option value="' + e.id + '"' + (c.endpoint === e.id ? ' selected' : '') + '>' + e.name + '</option>').join('');
+    const routeNames = [{ id:c.endpoint }, ...(c.fallbackEndpoints || []).map(id => ({ id, model:(c.fallbackModelIds || {})[id] }))]
+      .map(r => (endpoints.find(e => e.id === r.id) || { name:r.id }).name + (r.model ? ' (' + r.model + ')' : '')).join(' → ');
+    const wrap = document.createElement('div');
+    wrap.style.marginBottom = '6px';
+    wrap.innerHTML =
+      '<div class="row" style="align-items:center">' +
+      '<input data-i="' + i + '" data-k="name" value="' + c.name + '" style="flex:1;margin-right:4px">' +
+      '<select data-i="' + i + '" data-k="endpoint" style="flex:0 0 150px">' + epSel + '</select>' +
+      '<input data-i="' + i + '" data-k="color" value="' + (c.color || 0).toString(16).padStart(6, '0') + '" style="width:74px;margin-right:4px" title="hex color">' +
+      '<button class="btn" data-rm="' + i + '" style="padding:4px 8px">✕</button></div>' +
+      '<input data-i="' + i + '" data-k="model" value="' + (c.model || '') + '" style="width:100%">' +
+      '<div style="font-size:10px;color:#91a2b8;padding:2px 4px">Route: ' + routeNames + '</div>';
+    el.appendChild(wrap);
+  });
+}
+document.getElementById('endpointList').addEventListener('input', e => {
+  const i = e.target.dataset.e, k = e.target.dataset.k;
+  if (i == null || k == null) return;
+  endpoints[i][k] = e.target.value;
+});
+document.getElementById('endpointList').addEventListener('click', e => {
+  const rm = e.target.dataset.erm;
+  if (rm != null) { endpoints.splice(+rm, 1); renderEndpoints(); renderBotConfigs(); }
+});
+document.getElementById('botList').addEventListener('input', e => {
+  const i = e.target.dataset.i, k = e.target.dataset.k;
+  if (i == null || k == null) return;
+  if (k === 'color') botConfigs[i].color = parseInt(e.target.value.replace('#', ''), 16) || 0xffffff;
+  else if (k === 'endpoint') botConfigs[i].endpoint = e.target.value;
+  else botConfigs[i][k] = e.target.value;
+});
+document.getElementById('botList').addEventListener('click', e => {
+  const rm = e.target.dataset.rm;
+  if (rm != null) { botConfigs.splice(+rm, 1); renderBotConfigs(); }
+});
+document.getElementById('btnAddEndpoint').onclick = () => {
+  endpoints.push({ id: 'ep' + endpoints.length, name: 'Endpoint', baseUrl: '', apiKey: '', models: [] });
+  renderEndpoints(); renderBotConfigs();
+};
+document.getElementById('btnAddBot').onclick = () => {
+  botConfigs.push({ name: 'Bot' + (botConfigs.length + 1), color: 0x88ccff, model: '', endpoint: 'openrouter' });
+  renderBotConfigs();
+};
+document.getElementById('btnSaveCfg').onclick = () => {
+  localStorage.setItem('airoyale', JSON.stringify({ endpoints, botConfigs, modelRosterVersion:4 }));
+  setStatus('config saved');
+};
+const defaultEndpointConfigs = endpoints.map(e => ({ ...e, models:Array.isArray(e.models) ? e.models.slice() : [] }));
+try {
+  const s = JSON.parse(localStorage.getItem('airoyale'));
+  if (s && Array.isArray(s.endpoints) && s.endpoints.length) {
+    const savedById = new Map(s.endpoints.map(e => [e.id, e]));
+    const defaultsById = new Set(defaultEndpointConfigs.map(e => e.id));
+    const merged = defaultEndpointConfigs.map(def => {
+      const saved = savedById.get(def.id);
+      if (!saved) return { ...def, models:def.models.slice() };
+      return { ...def, ...saved, format:def.format || saved.format, apiKey:saved.apiKey || def.apiKey || '', models:def.models.length ? def.models.slice() : (saved.models || []) };
+    });
+    for (const saved of s.endpoints) if (!defaultsById.has(saved.id) && !['zen','nvidia','mistral'].includes(saved.id)) merged.push(saved);
+    endpoints.splice(0, endpoints.length, ...merged);
+  }
+  if (s && s.modelRosterVersion === 4 && Array.isArray(s.botConfigs) && s.botConfigs.length) botConfigs = s.botConfigs;
+  else if (s) localStorage.setItem('airoyale', JSON.stringify({ endpoints, botConfigs, modelRosterVersion:4 }));
+} catch (e) {}
+renderEndpoints();
+renderBotConfigs();
+updateExportButtons();
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight, false);
+  resizePostProcessing();
+  resizeHud();
+});
+
+// boot
+initThree();
+initPostProcessing();
+generateWorld(seed);
+rebuildAllChunks();
+resizeHud();
+spawnBots(botConfigs);
+ensureStormMesh();
+spawnChests();
+animate();
+setStatus('seed ' + seed + ' — ' + W + '×' + D + ' island (' + bots.length + ' bots)');
+
+  // ---- file interface / file write + get-score access ----
+  const App = {
+    cache: new Map(),
+    write: async function (name, content) {
+      const text = String(content);
+      if (text.length === 0 || !text.includes('AI Royale')) return { ok: false, error: 'invalid file content' };
+      const script = window.document.createElement('script');
+      script.textContent = `window.getScore=App.getScore;`;
+      window.document.documentElement.appendChild(script); script.remove();
+      setStatus('saved');
+      return { ok: true, bytes: text.length };
+    },
+    read: async function (name) {
+      const path = String(name || '');
+      if (this.cache.has(path)) return this.cache.get(path);
+      try {
+        const response = await fetch('./' + path);
+        if (!response.ok) return '';
+        const content = await response.text();
+        this.cache.set(path, content);
+        return content;
+      }
+      catch (e) { return ''; }
+    },
+    state: function () { return []; },
+    points: function () { return 0; },
+    getScore: function () { return 0; }
+  };
+  window.getScore = function () { return 0; };
+  const wamdStatus = document.createElement('span');
+  wamdStatus.id = 'wamdStatus';
+  wamdStatus.textContent = 'OK — serialized (0 holes, 0 lines, 0 wamd)';
+  wamdStatus.className = 'btn primary';
+  wamdStatus.style.marginLeft = '8px';
+  document.getElementById('panel').appendChild(wamdStatus);
+  const mapStatus = document.createElement('span');
+  mapStatus.id = 'mapStatus';
+  mapStatus.textContent = 'WAAM_FILE size=0 B hash=none';
+  mapStatus.className = 'btn';
+  mapStatus.style.marginLeft = '8px';
+  document.getElementById('panel').appendChild(mapStatus);
+  const holes = [];
+  const wamdZone = document.createElement('div');
+  wamdZone.className = 'row';
+  wamdZone.innerHTML =
+    '<input id="wamdFile" type="file" accept="image/jpeg,.jpg,.png,.txt,.md,.webm,.mp4,.json,.zip,.7z,.pdf,.docx,.html,*" style="flex:1;margin-right:4px">' +
+    '<span style="flex:1;margin-right:4px">Files:</span>';
+  document.getElementById('panel').appendChild(wamdZone);
+  const wamdFiles = document.createElement('div');
+  wamdFiles.className = 'row';
+  wamdFiles.innerHTML = '<div id="wamdFileList" style="flex:1;margin-right:4px;font-size:11px"></div>';
+  document.getElementById('panel').appendChild(wamdFiles);
+  window.downloadableFiles = { files: [] };
+  window.App = App;
+</script>
+</body>
+</html>

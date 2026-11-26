@@ -1,0 +1,70 @@
+{
+  "byte_parts": [
+    {
+      "original": "AI_Royale_Living_Alliances_Match_2026-11-25T22-47-08-056Z.json",
+      "sha256": "c0493a01f4ff12a359169aead8274f64201ca78080fcfb58eff8a9ba3636084a",
+      "parts": [
+        {
+          "file": "AI_Royale_Living_Alliances_Match_2026-11-25T22-47-08-056Z.json.part001",
+          "bytes": 24000000
+        },
+        {
+          "file": "AI_Royale_Living_Alliances_Match_2026-11-25T22-47-08-056Z.json.part002",
+          "bytes": 5315613
+        }
+      ]
+    },
+    {
+      "original": "AI_Royale_Living_Alliances_Final_Export.txt",
+      "sha256": "c0493a01f4ff12a359169aead8274f64201ca78080fcfb58eff8a9ba3636084a",
+      "parts": [
+        {
+          "file": "AI_Royale_Living_Alliances_Final_Export.txt.part001",
+          "bytes": 24000000
+        },
+        {
+          "file": "AI_Royale_Living_Alliances_Final_Export.txt.part002",
+          "bytes": 5315613
+        }
+      ]
+    }
+  ],
+  "video_segments": [
+    {
+      "file": "AI_Royale_Replay_Part_00.webm",
+      "bytes": 16448297
+    },
+    {
+      "file": "AI_Royale_Replay_Part_01.webm",
+      "bytes": 17553714
+    },
+    {
+      "file": "AI_Royale_Replay_Part_02.webm",
+      "bytes": 17818944
+    },
+    {
+      "file": "AI_Royale_Replay_Part_03.webm",
+      "bytes": 16755286
+    },
+    {
+      "file": "AI_Royale_Replay_Part_04.webm",
+      "bytes": 16981803
+    },
+    {
+      "file": "AI_Royale_Replay_Part_05.webm",
+      "bytes": 16132815
+    },
+    {
+      "file": "AI_Royale_Replay_Part_06.webm",
+      "bytes": 17374020
+    },
+    {
+      "file": "AI_Royale_Replay_Part_07.webm",
+      "bytes": 16164050
+    },
+    {
+      "file": "AI_Royale_Replay_Part_08.webm",
+      "bytes": 10879125
+    }
+  ]
+}
