@@ -1,0 +1,140 @@
+{
+  "description": "Full-video, frame-aligned 480x270 analysis only. No video frames are exported.",
+  "reference": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30.0,
+    "frames": 1807
+  },
+  "candidate": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30.0,
+    "frames": 1807
+  },
+  "evaluated_every_nth_frame": 1,
+  "metrics": {
+    "frame_count_evaluated": 1807,
+    "mean_ssim": 0.28035385526583273,
+    "mean_psnr_db": 12.211178478720889,
+    "global_psnr_db": 12.076622618445782,
+    "mean_mse": 4031.0492014966753,
+    "mean_absolute_error": 43.84151803794063,
+    "edge_f1_tol_1px_at_480p": 0.37662554294255557,
+    "temporal_motion_energy_pearson_r": 0.32234650878079
+  },
+  "segments": [
+    {
+      "name": "village action",
+      "from_second": 0,
+      "to_second": 11.7,
+      "frames": 351,
+      "mean_ssim": 0.23247799335623048,
+      "mean_psnr_db": 12.23269720919858
+    },
+    {
+      "name": "forest path",
+      "from_second": 11.7,
+      "to_second": 15.9,
+      "frames": 126,
+      "mean_ssim": 0.20347863468454075,
+      "mean_psnr_db": 11.007610988604299
+    },
+    {
+      "name": "house entry",
+      "from_second": 15.9,
+      "to_second": 17.17,
+      "frames": 39,
+      "mean_ssim": 0.3259473131187645,
+      "mean_psnr_db": 12.648269360868095
+    },
+    {
+      "name": "house exterior",
+      "from_second": 17.17,
+      "to_second": 18.78,
+      "frames": 48,
+      "mean_ssim": 0.15379647287876108,
+      "mean_psnr_db": 10.753590836448074
+    },
+    {
+      "name": "turquoise gate",
+      "from_second": 18.78,
+      "to_second": 20.27,
+      "frames": 45,
+      "mean_ssim": 0.24658377378181065,
+      "mean_psnr_db": 11.233176548289062
+    },
+    {
+      "name": "plaza combat",
+      "from_second": 20.27,
+      "to_second": 26.1,
+      "frames": 174,
+      "mean_ssim": 0.26112770898284016,
+      "mean_psnr_db": 11.465872979388985
+    },
+    {
+      "name": "illustrated map",
+      "from_second": 26.1,
+      "to_second": 30.14,
+      "frames": 122,
+      "mean_ssim": 0.2300179037916222,
+      "mean_psnr_db": 12.285403420729299
+    },
+    {
+      "name": "standing player",
+      "from_second": 30.14,
+      "to_second": 33.5,
+      "frames": 100,
+      "mean_ssim": 0.2638829082519576,
+      "mean_psnr_db": 11.65839797706569
+    },
+    {
+      "name": "town panorama",
+      "from_second": 33.5,
+      "to_second": 37.93,
+      "frames": 133,
+      "mean_ssim": 0.3282389580793077,
+      "mean_psnr_db": 13.588802741696387
+    },
+    {
+      "name": "forest PvP",
+      "from_second": 37.93,
+      "to_second": 42.27,
+      "frames": 131,
+      "mean_ssim": 0.35165339693706277,
+      "mean_psnr_db": 13.156985446615694
+    },
+    {
+      "name": "difficulty menu",
+      "from_second": 42.27,
+      "to_second": 44.7,
+      "frames": 72,
+      "mean_ssim": 0.4639916392221283,
+      "mean_psnr_db": 12.579893922602922
+    },
+    {
+      "name": "first-person spawn",
+      "from_second": 44.7,
+      "to_second": 51.97,
+      "frames": 219,
+      "mean_ssim": 0.3283899327889748,
+      "mean_psnr_db": 11.759620875805819
+    },
+    {
+      "name": "first-person town",
+      "from_second": 51.97,
+      "to_second": 59,
+      "frames": 210,
+      "mean_ssim": 0.2536268526686522,
+      "mean_psnr_db": 12.467482968714961
+    },
+    {
+      "name": "inventory",
+      "from_second": 59,
+      "to_second": 60.24,
+      "frames": 37,
+      "mean_ssim": 0.5398751853456805,
+      "mean_psnr_db": 15.679418024294696
+    }
+  ]
+}
