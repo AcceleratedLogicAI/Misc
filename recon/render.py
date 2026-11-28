@@ -458,8 +458,8 @@ def _shade(b, face, bx, by, bz, t, ox, oy, oz, dx, dy, dz,
                     if solid[blocks[bx + a, by + 1, bz + c]] == 1:
                         occ += 1
         ao = 1.0 - 0.04 * occ
-    amb = np.float32(fs * ao * (0.40 + 0.22 * sm))
-    lit = np.float32(fs * ao * 0.72 * ndl * sm)
+    amb = np.float32(fs * ao * (0.52 + 0.20 * sm))
+    lit = np.float32(fs * ao * 0.66 * ndl * sm)
     # torch light from the precomputed block-light field
     bl = np.float32(0.0)
     if blocklight.shape[0] > 1:
@@ -732,4 +732,5 @@ def postprocess(img, bloom=0.0, vignette=0.0):
 
 
 def to_uint8(img):
+    img = np.nan_to_num(img, nan=0.0, posinf=1.0, neginf=0.0)
     return (np.clip(img, 0, 1) * 255.0 + 0.5).astype(np.uint8)

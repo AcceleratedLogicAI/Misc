@@ -61,8 +61,11 @@ def village():
     for (tx, tz, th) in [(88, 80, 26), (140, 80, 24), (115, 78, 30)]:
         w.tower(tx, tz, 3, 27, th)
     # gatehouse: tall arch opening framed by towers
-    for x in range(109, 123):
-        for y in range(27, 37):
+    for x in range(108, 124):
+        for y in range(27, 38):
+            w.set(x, y, 84, 0); w.set(x, y, 85, 0)
+    for x in range(106, 126):
+        for y in range(38, 40):
             w.set(x, y, 84, 0); w.set(x, y, 85, 0)
     for x in range(106, 126):
         for y in range(37, 44):
@@ -410,9 +413,9 @@ def _gate(f):
     w, sc = village()
     t = (f - 607) / 65.0
     e = ease_io(t)
-    pos = (lerp(116.0, 115.0, e), lerp(28.62, 28.60, e), lerp(110.0, 107.0, e))
-    tgt = (lerp(116.0, 115.5, e), lerp(30.20, 30.10, e), lerp(86.0, 85.0, e))
-    cam = R.Camera(pos, tgt, 64)
+    pos = (lerp(116.0, 115.0, e), lerp(28.62, 28.60, e), lerp(114.0, 110.0, e))
+    tgt = (lerp(116.0, 115.5, e), lerp(31.60, 31.40, e), lerp(86.0, 85.0, e))
+    cam = R.Camera(pos, tgt, 66)
     ents = [W.make_character('king', (113.0, 27.0, 93.0), 0.5, 1.0),
             W.make_character('wizard', (118.0, 27.0, 91.0), -1.2, 1.0, 'stand', 0.2, 0.3)]
     return sc, cam, ents, {}

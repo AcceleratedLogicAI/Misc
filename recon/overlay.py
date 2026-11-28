@@ -285,18 +285,22 @@ def _hud_layer(flags):
     cx, cy = W // 2, H // 2
     d.line([(cx - 9, cy), (cx + 9, cy)], fill=(236, 236, 236, 180), width=2)
     d.line([(cx, cy - 9), (cx, cy + 9)], fill=(236, 236, 236, 180), width=2)
-    # held banner (large blue item, bottom right)
+    # large held-item icon (bottom right): isometric blue block
     if flags.get('banner', 1):
-        bx, by = 1410, 742
-        for k in range(8):
-            w0 = 250 - k * 4
-            d.polygon([(bx + k * 2, by + k * 40), (bx + w0, by + k * 40),
-                       (bx + w0 - 12, by + k * 40 + 44), (bx + 12, by + k * 40 + 44)],
-                      fill=(26, 40, 186, 255))
-        for k in range(3):
-            d.line([(bx + 30 + k * 6, by + 90 + k * 110), (bx + 220 - k * 6, by + 90 + k * 110)],
-                   fill=(46, 62, 214, 255), width=4)
-        d.polygon([(bx + 12, by), (bx + 60, by), (bx + 40, by - 40)], fill=(20, 30, 150, 255))
+        cx, cy = 1520, 812
+        a, b, hh = 92, 54, 112
+        top = [(cx, cy - b), (cx + a, cy), (cx, cy + b), (cx - a, cy)]
+        left = [(cx - a, cy), (cx, cy + b), (cx, cy + b + hh), (cx - a, cy + hh)]
+        right = [(cx + a, cy), (cx, cy + b), (cx, cy + b + hh), (cx + a, cy + hh)]
+        d.polygon(left, fill=(38, 56, 158, 255))
+        d.polygon(right, fill=(24, 36, 116, 255))
+        d.polygon(top, fill=(86, 116, 232, 255))
+        for poly, col in ((left, (18, 26, 84, 255)), (right, (18, 26, 84, 255)),
+                          (top, (58, 82, 190, 255))):
+            d.line(poly + [poly[0]], fill=col, width=3)
+        # subtle sheen on the top face
+        d.line([(cx - a + 16, cy), (cx, cy - b + 12)], fill=(126, 152, 250, 200), width=4)
+        d.line([(cx, cy - b + 12), (cx + a - 16, cy)], fill=(112, 138, 240, 160), width=3)
     _cache[key] = layer
     return layer
 
