@@ -1,0 +1,11 @@
+# Generated artifacts — kept out of Git (too large / reproducible)
+reconstruction/output/frames/
+reconstruction/output/*.log
+reconstruction/render/
+reconstruction/frames_ref/
+reconstruction/assets/vendor/
+benchmark_reconstructed.mp4
+*.rgb
+*.depth
+__pycache__/
+reconstruction/analysis/
