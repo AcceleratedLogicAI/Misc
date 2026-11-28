@@ -1,0 +1,9 @@
+out/
+assets/*.raw
+assets/*.bin
+frames/
+__pycache__/
+*.pyc
+benchmark_reconstructed.mp4
+reports/contact_sheet.jpg
+tools/__pycache__/
