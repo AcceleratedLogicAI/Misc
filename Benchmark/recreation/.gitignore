@@ -1,0 +1,8 @@
+# rendered frame cache & intermediate encodes (reproducible via encode.sh)
+renderer/out/frames/
+renderer/out/*.mp4
+renderer/out/*.log
+__pycache__/
+renderer/out/
+audio/out/
+renderer/stills/
