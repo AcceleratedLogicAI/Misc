@@ -1,0 +1,8 @@
+# generated media / build artifacts for the benchmark recreation
+Benchmark/recreation/build/
+Benchmark/recreation/out/
+*.mp4
+*.wav
+*.ppm
+*.bin
+__pycache__/
