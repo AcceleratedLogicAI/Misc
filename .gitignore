@@ -1,0 +1,5 @@
+.venv/
+recon/analysis/
+recon/output/
+__pycache__/
+*.pyc
