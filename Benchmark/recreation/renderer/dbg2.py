@@ -1,0 +1,12 @@
+import numpy as np, importlib.util, faulthandler
+faulthandler.enable()
+spec=importlib.util.spec_from_file_location("vc","voxelcore.py")
+vc=importlib.util.module_from_spec(spec); spec.loader.exec_module(vc)
+sc=vc.Scene(step=4.0)
+sc.add((-40,-2,-40),(40,0,40),(0.32,0.55,0.18),tex=vc.TX_GRASS_TOP)
+sc.build()
+print("built", flush=True)
+out=np.zeros((16,16,3))
+print("render..", flush=True)
+sc.render((0,6,45),(0,6,0),16,16,out=out)
+print("done", out.mean(), flush=True)

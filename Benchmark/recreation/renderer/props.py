@@ -834,7 +834,8 @@ def build_dungeon(sc, origin=(0, 0, 0), seed=9):
         sc.add((ox - 6, oy, oz - 9.2 + i * 0.55), (ox + 1.5, oy + 0.45 + i * 0.42, oz - 8.6 + i * 0.55),
                P['stone_l'], tex=TX_STONEBRICK, bevel=0.03)
     # hanging banners (colour + gold trim) to break up the grey
-    for (px, col) in ((-6.2, P['red']), (-2.0, P['purple']), (2.4, P['red'])):
+    for (px, col) in ((-7.0, P['red']), (-4.4, P['purple']), (-1.8, P['red']),
+                      (0.8, P['blue']), (3.4, P['purple']), (6.0, P['red'])):
         sc.add((ox + px - 1.0, oy + 4.6, oz - 9.15), (ox + px + 1.0, oy + 7.6, oz - 9.02), col,
                tex=TX_WOOL, bevel=0.02)
         sc.add((ox + px - 0.30, oy + 5.8, oz - 9.02), (ox + px + 0.30, oy + 6.6, oz - 8.96),
@@ -845,6 +846,13 @@ def build_dungeon(sc, origin=(0, 0, 0), seed=9):
         gz = oz - 5.0 + (i // 3) * 0.30
         sc.add((gx - 0.14, oy + 0.2, gz - 0.14), (gx + 0.14, oy + 0.42 + (i % 2) * 0.1, gz + 0.14),
                P['gold'], tex=TX_GOLD, spec=0.7, rough=0.3)
+    # wall torches spread along both side walls + a couple of hanging lanterns
+    for (tx, ty, tz) in ((-8.5, 3.0, -7.5), (-8.5, 3.0, -3.0), (-8.5, 3.0, 1.5),
+                         (8.5, 3.0, -7.5), (8.5, 3.0, -3.0), (8.5, 3.0, 1.5),
+                         (-5.4, 4.6, 3.6), (3.8, 4.6, 3.6)):
+        sc.add_emissive((ox + tx - 0.11, oy + ty, oz + tz - 0.11),
+                        (ox + tx + 0.11, oy + ty + 0.44, oz + tz + 0.11),
+                        (1.0, 0.72, 0.34), (1.35, 0.82, 0.34))
     # bright opening in the ceiling-back (light shaft)
     sc.add_emissive((ox + 2.8, oy + 7.2, oz - 9.05), (ox + 6.2, oy + 7.9, oz - 8.6),
                     (1.0, 0.93, 0.76), (1.05, 0.88, 0.62), tex=TX_LAMP)
@@ -988,9 +996,9 @@ def build_world_map(sc, origin=(0, 0, 0), seed=77):
     ox, oy, oz = origin
     rnd = random.Random(seed)
     SIZE = 96
-    # water base
-    sc.add((ox - SIZE, oy, oz - SIZE), (ox + SIZE, oy + 0.1, oz + SIZE), P['water'],
-           tex=TX_WATER, pitch=0.25, rough=0.15, spec=0.6)
+    # ocean: deep teal, not the flat crayon blue
+    sc.add((ox - SIZE, oy, oz - SIZE), (ox + SIZE, oy + 0.1, oz + SIZE), (0.13, 0.33, 0.52),
+           tex=TX_WATER, pitch=0.18, rough=0.1, spec=0.75)
     # main grass island (rounded)
     sc.add((ox - 62, oy + 0.1, oz - 58), (ox + 60, oy + 0.18, oz + 56), P['grass'],
            tex=TX_GRASS_TOP, pitch=0.35)
@@ -1012,7 +1020,7 @@ def build_world_map(sc, origin=(0, 0, 0), seed=77):
     # lakes / rivers
     for (lx, lz, r) in ((-40, 12, 6), (36, -6, 5), (4, 40, 7), (-26, 44, 5), (48, 34, 4)):
         sc.add((ox + lx - r, oy + 0.2, oz + lz - r * 0.7), (ox + lx + r, oy + 0.30, oz + lz + r * 0.7),
-               P['water'], tex=TX_WATER, rough=0.2, spec=0.6)
+               (0.17, 0.40, 0.62), tex=TX_WATER, rough=0.15, spec=0.7)
     # mountain / cliff ridges
     ridges = [((2, -48), (22, -40)), ((-48, -8), (-36, 6)), ((18, 24), (40, 36)), ((-30, 26), (-18, 40))]
     for (a, b) in ridges:

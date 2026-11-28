@@ -6,6 +6,7 @@ Each shot exposes:
     overlay(t, pil, W, H, ctx)    # 2D layer on top of the render
 """
 import math
+import os
 import random
 import numpy as np
 import voxelcore as vc
@@ -267,7 +268,8 @@ def _build_alley():
     sc.amb = 0.19
     sc.gnd = (0.10, 0.09, 0.08)
     # alley floor
-    sc.add((-7, 0, -14), (7, 0.2, 12), P['tile'], tex=props.TX_TILE, pitch=0.5)
+    # warm cobbled street
+    sc.add((-7, 0, -14), (7, 0.2, 12), (0.62, 0.56, 0.46), tex=props.TX_COBBLE, pitch=0.42)
     # right-side stone facade with windows and a balcony
     sc.add((7, 0.2, -14), (18, 12.5, 12), P['plaster'], tex=props.TX_SOLID, bevel=0.03)
     sc.add((6.95, 3.0, -10), (7.05, 4.6, -7.0), (0.10, 0.12, 0.16), tex=props.TX_SOLID)
@@ -284,8 +286,33 @@ def _build_alley():
     sc.add((5.35, 6.85, 6.0), (7.2, 7.05, 10.6), P['oak_dark'], tex=props.TX_PLANKS)
     for (px, pz) in ((5.9, 6.6), (6.8, 6.7), (6.2, 9.9)):
         sc.add((px - 0.22, 7.05, pz - 0.22), (px + 0.22, 7.6, pz + 0.22), P['leaf'], tex=props.TX_LEAVES)
-    # left-side arches
-    sc.add((-16, 0.2, -14), (-7, 9.0, 12), P['stone'], tex=props.TX_STONEBRICK, bevel=0.03)
+    # left side: timber houses with flower boxes + shutters
+    for (z0, z1, tint) in ((-14, -4.0, P['plaster2']), (-4.0, 5.0, P['plaster']),
+                           (5.0, 12, P['plaster2'])):
+        sc.add((-16, 0.2, z0), (-7, 9.0, z1), tint, tex=props.TX_SOLID, bevel=0.03)
+        for zz in (z0 + 0.4, z1 - 0.4):
+            sc.add((-7.06, 0.2, zz - 0.28), (-6.90, 9.0, zz + 0.28), P['spruce'], tex=props.TX_LOG)
+        # windows with shutters
+        for k in range(2):
+            wz = z0 + (z1 - z0) * (0.30 + 0.42 * k)
+            sc.add((-7.02, 3.2, wz - 1.1), (-6.86, 5.0, wz + 1.1), (0.13, 0.17, 0.24),
+                   tex=props.TX_SOLID)
+            sc.add((-7.04, 3.05, wz - 1.42), (-6.88, 5.15, wz - 1.10), P['red'],
+                   tex=props.TX_WOOL)
+            sc.add((-7.04, 3.05, wz + 1.10), (-6.88, 5.15, wz + 1.42), P['red'],
+                   tex=props.TX_WOOL)
+            sc.add((-7.02, 2.52, wz - 1.35), (-6.64, 2.92, wz + 1.35), P['oak_dark'],
+                   tex=props.TX_PLANKS)
+            sc.add((-7.06, 2.92, wz - 1.25), (-6.66, 3.30, wz + 1.25), P['leaf'],
+                   tex=props.TX_LEAVES, noise=0.2)
+            for f in (-0.7, 0.0, 0.7):
+                sc.add((-7.10, 3.26, wz + f - 0.13), (-6.78, 3.60, wz + f + 0.13),
+                       P['gold'] if f == 0 else P['red'], tex=props.TX_WOOL)
+    # street-corner wall closing the far end, set back past the back wall line
+    sc.add((-7.2, 0.2, -17.6), (7.4, 8.0, -16.8), (0.74, 0.68, 0.58), tex=props.TX_SOLID,
+           bevel=0.04)
+    for bx in range(-6, 7, 2):
+        sc.add((bx, 0.2, -16.8), (bx + 0.5, 8.0, -16.6), P['spruce'], tex=props.TX_LOG)
     for zz in (-9, -2, 5):
         sc.add((-7.05, 0.2, zz), (-6.9, 4.4, zz + 2.6), (0.09, 0.10, 0.13), tex=props.TX_SOLID)
         sc.add((-7.1, 4.4, zz), (-6.9, 4.9, zz + 2.6), P['stone_l'], tex=props.TX_STONEBRICK)
@@ -325,13 +352,15 @@ def _build_alley():
 
 
 def shot_alley(t):
+    if os.environ.get('FRESH'):
+        alley_cache.clear()
     if 'sc' not in alley_cache:
         alley_cache['sc'] = _build_alley()
     sc = alley_cache['sc']
     u = t / 5.0
-    eye = (lerp(-1.2, 1.6, ease(u)), lerp(2.05, 2.25, ease(u)), lerp(9.0, 6.6, ease(u)))
-    tgt = (lerp(-0.6, 0.4, ease(u)), 1.55, lerp(0.2, 0.0, ease(u)))
-    return sc, dict(eye=eye, target=tgt, fov=48)
+    eye = (lerp(2.1, 1.1, ease(u)), lerp(2.35, 2.15, ease(u)), lerp(9.4, 6.2, ease(u)))
+    tgt = (lerp(-3.6, -2.4, ease(u)), 1.65, lerp(-7.0, -8.5, ease(u)))
+    return sc, dict(eye=eye, target=tgt, fov=58)
 
 
 # ===========================================================================
@@ -428,17 +457,24 @@ map_cache = {}
 
 
 def _build_map():
+    """The world map: a framed map sheet lying flat on an oak table."""
     sc = vc.Scene(step=3.0)
-    sc.sky = (0.26, 0.36, 0.48)
-    sc.fog = (0.28, 0.36, 0.44)
+    sc.sky = (0.10, 0.09, 0.08)
+    sc.fog = (0.10, 0.09, 0.08)
     sc.fogd = 900.0
-    sc.sun = (1.10, 1.04, 0.92)
-    sc.sun_dir = vc.norm((0.12, 0.97, 0.20))
-    sc.amb = 0.22
-    sc.gnd = (0.10, 0.10, 0.09)
+    sc.sun = (1.16, 1.06, 0.86)
+    sc.sun_dir = vc.norm((-0.25, 0.94, 0.24))
+    sc.amb = 0.54
+    sc.gnd = (0.06, 0.05, 0.04)
     labels = props.build_world_map(sc, (0, 0, 0))
-    # wooden frame (the map lying on a table)
-    sc.add((-116, -3, -116), (116, -0.4, 116), P['oak_dark'], tex=props.TX_PLANKS, pitch=0.7)
+    # table top (oak planks) with a plank border around the map
+    sc.add((-230, -4.0, -230), (230, -0.9, 230), (0.44, 0.31, 0.16), tex=props.TX_PLANKS,
+           pitch=0.55, bevel=0.02)
+    # raised dark border of the map sheet
+    for (x0, z0, x1, z1) in ((-118, -118, 118, -108), (-118, 108, 118, 118),
+                             (-118, -108, -108, 108), (108, -108, 118, 108)):
+        sc.add((x0, -0.88, z0), (x1, 0.75, z1), (0.78, 0.72, 0.56), tex=props.TX_PLANKS,
+               pitch=0.7, bevel=0.03)
     sc.build()
     return sc, labels
 
@@ -450,10 +486,12 @@ def shot_map(t):
         map_cache['labels'] = labels
     sc = map_cache['sc']
     u = t / 5.0
-    h = lerp(210.0, 168.0, ease(u))
-    eye = (lerp(-10, -4, ease(u)), h, lerp(46, 30, ease(u)))
-    tgt = (0.0, 0.0, lerp(6, 2, ease(u)))
-    return sc, dict(eye=eye, target=tgt, fov=42)
+    # slow tilt down over the map sheet, like a map pinned to a wall
+    # slow zoom: pull back over the whole sheet, then settle on the island
+    zoom = ease(min(1.0, u * 1.15))
+    eye = (lerp(-30, -18, zoom), lerp(520, 452, zoom), lerp(272, 240, zoom))
+    tgt = (2.0, -4.0, 4.0)
+    return sc, dict(eye=eye, target=tgt, fov=32)
 
 
 def map_overlay(t, pil, W, H, ctx):
@@ -530,14 +568,20 @@ def _build_castle():
         pz = math.cos(a) * r
         build_crowd_player(sc, (px, 0.0, pz), math.atan2(-px, -pz), rnd.choice(cols),
                            rnd.choice(cols), scale=0.95)
-    # spruce forest framing
-    for i in range(26):
-        px = rnd.uniform(-70, 70)
-        pz = rnd.uniform(24, 70)
-        # keep the camera corridor clear (camera sits around x=-26..-6, z=88..76)
-        if px < -2 and pz > 30:
+    # spruce forest framing: dense belt in front of the castle, road kept clear
+    for i in range(44):
+        px = rnd.uniform(-62, 62)
+        pz = rnd.uniform(20, 74)
+        if abs(px) < 7.0 and pz > 18:          # keep the road + camera lane clear
             continue
-        build_spruce(sc, (px, 0.0, pz), size=rnd.uniform(0.9, 1.4), seed=i)
+        build_spruce(sc, (px, 0.0, pz), size=rnd.uniform(1.1, 1.9), seed=i)
+    # a tight silhouette row right behind the camera to darken the frame edge
+    for i in range(14):
+        px = rnd.uniform(-34, 34)
+        pz = rnd.uniform(66, 82)
+        if abs(px) < 8.0:
+            continue
+        build_spruce(sc, (px, 0.0, pz), size=rnd.uniform(1.3, 2.0), seed=300 + i)
     for i in range(10):
         px = rnd.uniform(-60, 60)
         pz = rnd.uniform(-60, -24)
@@ -551,9 +595,9 @@ def shot_castle(t):
         castle_cache['sc'] = _build_castle()
     sc = castle_cache['sc']
     u = t / 5.5
-    eye = (lerp(-24.0, -8.0, ease(u)), lerp(7.0, 10.5, ease(u)), lerp(92.0, 80.0, ease(u)))
-    tgt = (lerp(-3.0, 0.0, ease(u)), lerp(12.5, 14.0, ease(u)), 0.0)
-    return sc, dict(eye=eye, target=tgt, fov=34)
+    eye = (lerp(-26.0, -10.0, ease(u)), lerp(6.0, 9.2, ease(u)), lerp(88.0, 74.0, ease(u)))
+    tgt = (lerp(-3.0, 0.0, ease(u)), lerp(13.5, 15.0, ease(u)), 0.0)
+    return sc, dict(eye=eye, target=tgt, fov=38)
 
 
 # ===========================================================================
@@ -641,13 +685,16 @@ def _build_gameplay():
     rnd = random.Random(21)
     presets = ['scarlet', 'herobrine', 'demon_king', 'necromancer', 'the_golem', 'monarch',
                'techno', 'night', 'nike', 'phantom', 'checkers', 'jack', 'tvhead', 'stargirl']
-    spots = [(-5.0, -6.0), (4.2, -7.5), (-8.0, 2.0), (7.4, 1.0), (0.4, -10.5), (-3.0, 7.0),
-             (9.0, -3.0), (-9.5, -6.5), (2.4, 8.4), (11.0, 5.0), (-11.0, 8.0), (12.0, -8.0),
-             (-2.5, -12.0), (5.5, -11.0), (6.6, 2.2), (-6.4, -1.0), (1.2, 2.6), (-1.8, 5.0)]
+    spots = [(-5.0, -7.5), (4.2, -8.6), (-8.4, 2.0), (7.8, 0.4), (0.4, -11.5), (-3.4, 7.4),
+             (9.4, -3.4), (-9.8, -7.0), (2.4, 8.8), (11.4, 5.4), (-11.4, 8.6), (12.4, -8.4),
+             (-2.5, -12.8), (5.5, -12.2), (-6.4, 3.2), (3.6, 5.2)]
     for i, (px, pz) in enumerate(spots):
         yaw = rnd.uniform(0, 6.28)
-        props.build_character(sc, presets[i % len(presets)], (px, 0.28, pz), yaw, scale=1.0, seed=i,
-                              anim=dict(phase=rnd.uniform(0, 6.28), swing=rnd.uniform(0.4, 0.9)))
+        if abs(px) < 2.2 and -13.0 < pz < 2.0:
+            continue      # keep the first-person lane empty
+        props.build_character(sc, presets[i % len(presets)], (px, 0.28, pz), yaw, scale=1.0,
+                              seed=i, anim=dict(phase=rnd.uniform(0, 6.28),
+                                                swing=rnd.uniform(0.4, 0.9)))
     # chest in a niche
     sc.add((6.2, 0.18, -9.4), (7.6, 1.02, -8.0), (0.46, 0.31, 0.16), tex=props.TX_PLANKS, bevel=0.03)
     sc.add((6.17, 1.02, -9.43), (7.63, 1.13, -7.97), (0.52, 0.38, 0.19), tex=props.TX_PLANKS,
@@ -658,6 +705,17 @@ def _build_gameplay():
     sc.add((6.86, 0.62, -8.03), (6.94, 0.86, -7.99), P['gold'], tex=props.TX_GOLD, spec=0.6)
     sc.build()
     return sc
+
+
+def shot_hardcore(t):
+    """title-card establishing shot (42.35 - 46.2): slow push over the spawn plaza"""
+    if 'sc' not in gp_cache:
+        gp_cache['sc'] = _build_gameplay()
+    sc = gp_cache['sc']
+    u = (t - 42.35) / 3.85
+    eye = (lerp(-14.5, -13.2, ease(u)), lerp(5.4, 5.0, ease(u)), lerp(9.0, 7.4, ease(u)))
+    tgt = (lerp(1.0, 0.4, ease(u)), 1.2, lerp(-5.0, -5.6, ease(u)))
+    return sc, dict(eye=eye, target=tgt, fov=52)
 
 
 def shot_gameplay_1(t):
@@ -692,9 +750,9 @@ def shot_gameplay_3(t):
         gp_cache['sc'] = _build_gameplay()
     sc = gp_cache['sc']
     u = (t - 52.5) / 4.0
-    eye = (lerp(6.5, 6.9, ease(u)), 1.72, lerp(-6.2, -6.6, ease(u)))
-    tgt = (6.9, 0.85, -8.7)
-    return sc, dict(eye=eye, target=tgt, fov=70)
+    eye = (lerp(6.35, 6.55, ease(u)), lerp(2.35, 2.15, ease(u)), lerp(-4.05, -4.35, ease(u)))
+    tgt = (6.9, 0.72, -8.8)
+    return sc, dict(eye=eye, target=tgt, fov=72)
 
 
 def shot_gameplay_4(t):

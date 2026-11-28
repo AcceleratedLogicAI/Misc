@@ -48,8 +48,28 @@ def vignette(img, strength=0.28, power=2.2):
     return img * v[..., None]
 
 
-def grade(img, tint=(1.02, 1.0, 0.98), contrast=1.06, lift=0.012):
-    img = img * np.array(tint)[None, None, :]
+def vibrance(img, sat=1.0, vib=0.0):
+    """push saturation, protecting already-saturated colours (vib) unlike a flat sat mul"""
+    img = img.astype(np.float32)
+    lum = (img[..., 0] * 0.299 + img[..., 1] * 0.587 + img[..., 2] * 0.114)
+    lum = lum[..., None]
+    mx = img.max(axis=2)
+    mn = img.min(axis=2)
+    chroma = np.clip(mx - mn, 0, 1)[..., None]
+    img = lum + (img - lum) * sat
+    if vib:
+        # extra boost weighted towards dull pixels (and kept away from clipping)
+        w = (1.0 - chroma) * vib
+        l2 = (img[..., 0] * 0.299 + img[..., 1] * 0.587 + img[..., 2] * 0.114)[..., None]
+        img = img + (img - l2) * w
+    return np.clip(img, 0, 1)
+
+
+def grade(img, tint=(1.02, 1.0, 0.98), contrast=1.06, lift=0.012,
+          sat=1.55, vib=0.55, exp=0.96):
+    img = np.clip(img * exp, 0, 1)
+    img = vibrance(img, sat=sat, vib=vib)
+    img = img * np.array(tint, dtype=np.float32)[None, None, :]
     img = (img - 0.5) * contrast + 0.5 + lift
     return np.clip(img, 0, 1)
 
@@ -338,7 +358,7 @@ def draw_chest_gui(frame_img, W, H, s=1.0):
     modal_h = pad * 2 + head + rows_chest * slot + (rows_chest - 1) * gap + int(slot * 0.95) \
         + int(slot * 0.35) + rows_inv * slot + (rows_inv - 1) * gap
     x0 = (W - modal_w) // 2
-    y0 = int(H * 0.145)
+    y0 = int(H * 0.108)
     panel = Image.new('RGBA', (modal_w, modal_h), (198, 198, 198, 240))
     frame_img.paste(Image.alpha_composite(
         frame_img.crop((x0, y0, x0 + modal_w, y0 + modal_h)).convert('RGBA'), panel).convert('RGB'),
@@ -363,3 +383,73 @@ def draw_chest_gui(frame_img, W, H, s=1.0):
     sy2 = y_after + int(slot * 0.35) + int(pad * 0.4)
     slots(rows_inv, sy2)
     return frame_img
+
+
+# ---------------------------------------------------------------------------
+#  full-frame title cards
+# ---------------------------------------------------------------------------
+def draw_difficulty_card(frame_img, W, H, alpha=1.0):
+    """Minecraft-style 'Difficulty: Hardcore' splash box.
+
+    alpha: 1.0 = fully shown, 0.0 = fully hidden (it is a fade-out ramp).
+    """
+    if alpha <= 0.02:
+        return frame_img
+    op = min(1.0, alpha)
+    layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    fnt = font(int(H * 0.072), bold=True)
+    label, value = "Difficulty: ", "Hardcore"
+    x, y = int(W * 0.5), int(H * 0.50)
+    tw_full = d.textlength(label + value, font=fnt)
+    half_x = int(tw_full / 2) + int(W * 0.022)      # half-width of the box
+    pad_y = int(H * 0.038)                           # half-height of the box
+    # soft drop shadow
+    for k, a in ((12, 55), (7, 85)):
+        d.rectangle((x - half_x + k, y - pad_y + k, x + half_x + k, y + pad_y + k),
+                    fill=(0, 0, 0, int(a * op)))
+    rr = (x - half_x, y - pad_y, x + half_x, y + pad_y)
+    d.rectangle(rr, fill=(214, 214, 214, int(248 * op)))
+    d.rectangle(rr, outline=(55, 55, 55, int(255 * op)), width=max(2, int(H * 0.0045)))
+    d.rectangle((x - half_x, y - pad_y, x + half_x, y - pad_y + int(H * 0.007)),
+                fill=(255, 255, 255, int(215 * op)))
+    d.rectangle((x - half_x, y + pad_y - int(H * 0.007), x + half_x, y + pad_y),
+                fill=(150, 150, 150, int(200 * op)))
+    tw = d.textlength(label + value, font=fnt)
+    tx, ty = int(x - tw / 2), int(y - H * 0.040)
+    d.text((tx + 3, ty + 3), label, font=fnt, fill=(30, 30, 30, int(150 * op)))
+    d.text((tx, ty), label, font=fnt, fill=(48, 48, 48, int(255 * op)))
+    off = d.textlength(label, font=fnt)
+    d.text((tx + off + 3, ty + 3), value, font=fnt, fill=(90, 0, 0, int(150 * op)))
+    d.text((tx + off, ty), value, font=fnt, fill=(150, 20, 20, int(255 * op)))
+    return Image.alpha_composite(frame_img.convert('RGBA'), layer).convert('RGB')
+
+
+def draw_game_banner(frame_img, W, H, alpha=1.0):
+    """The '[SERVER] The 3rd Annual Hunger Games have officially begun!' chat banner."""
+    if alpha <= 0.02:
+        return frame_img
+    op = min(1.0, alpha)
+    layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    fnt = font(int(H * 0.0235), bold=True)
+    big = font(int(H * 0.042), bold=True)
+    lines = [("The 3rd Annual Hunger Games have", (85, 255, 85)),
+             ("officially begun!", (85, 255, 85))]
+    x = int(W * 0.012)
+    y = int(H * 0.345)
+    # translucent chat backing
+    lh = int(H * 0.030)
+    wmax = max(d.textlength(t, font=fnt) for t, _ in lines)
+    d.rectangle((x - 6, y - 8, x + wmax + 12, y + lh * len(lines) + 8),
+                fill=(0, 0, 0, int(110 * op)))
+    for i, (t, c) in enumerate(lines):
+        d.text((x, y + i * lh), t, font=fnt, fill=c + (int(255 * op),))
+    # centred headline
+    title = "THE HUNGER GAMES BEGIN"
+    tw = d.textlength(title, font=big)
+    d.text((int(W / 2 - tw / 2) + 3, int(H * 0.70) + 3), title, font=big,
+           fill=(0, 0, 0, int(170 * op)))
+    d.text((int(W / 2 - tw / 2), int(H * 0.70)), title, font=big,
+           fill=(255, 235, 90, int(255 * op)))
+    return Image.alpha_composite(frame_img.convert('RGBA'), layer).convert('RGB')

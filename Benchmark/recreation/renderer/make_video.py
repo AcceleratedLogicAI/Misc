@@ -27,43 +27,32 @@ OUTDIR = 'out/frames'
 #  narration (recreated script)
 # ---------------------------------------------------------------------------
 CAPTIONS = [
-    (0.35, 3.05, "For years, players have wandered Minecraft's deadliest servers"),
-    (3.15, 5.55, "claiming the title of most feared survivor alive"),
-    (5.85, 8.55, "but no one had ever gathered the hundred deadliest in one world"),
-    (8.65, 11.45, "every competitor hand-picked, every alliance already fragile"),
-    (11.55, 14.15, "to survive this, you have to build traps nobody sees coming"),
-    (14.25, 16.55, "guard a base with teammates you would trust with your life"),
-    (16.65, 19.15, "and race to craft the best gear before anyone else"),
-    (19.25, 21.85, "every player here arrived convinced they were the best on the planet"),
-    (21.95, 24.55, "so this time I gathered all hundred of them myself for one hunger games"),
-    (24.75, 27.45, "one world, four landmarks, one cornucopia at its heart"),
-    (27.55, 29.95, "and this was going to be my hardest challenge yet"),
-    (30.15, 32.85, "but the story that unfolded turned into the craziest week of my life"),
-    (33.05, 35.65, "so would I be the last one standing in my third annual games"),
-    (35.85, 38.35, "with one life, three years of preparation and nothing left to lose"),
-    (38.65, 41.25, "the third annual hunger games were officially underway"),
-    (41.45, 44.15, "and the first chest I found was a dead spawn"),
-    (44.35, 47.35, "still, every rush is worth it when the loot is this good"),
-    (47.65, 50.55, "somewhere out there a hundred players are already hunting"),
-    (50.75, 53.55, "so keep your eyes up and your sword closer"),
-    (53.75, 56.15, "because in this game there is only one way out"),
-    (56.35, 59.60, "and it is going to be an absolute bloodbath"),
+    (0.00, 2.85, "For years, people have joined Minecraft servers claiming to be the deadliest"),
+    (2.85, 6.55, "players. But what would happen if 100 of the real deadliest Minecraft players"),
+    (6.55, 11.05, "were all invited to the same server with the goal to be the last player standing?"),
+    (11.05, 15.25, "Where to survive, they'll have to create some of the best traps ever seen in"),
+    (15.25, 20.35, "Minecraft, build secure bases with their trustworthy teammates, and race to craft"),
+    (20.35, 25.35, "legendary weapons to help prove themselves as the best players in the"),
+    (25.35, 29.60, "world. Well, today I dropped 100 players into this map for the deadliest"),
+    (29.60, 34.45, "Minecraft Hunger Games of all time. This was by far my hardest challenge yet and"),
+    (34.45, 38.75, "turned out to be one of the craziest stories I have ever been a part of. But"),
+    (38.75, 42.35, "will I be the last one standing in my third annual Hunger Games? Well, with"),
+    (42.35, 46.20, "only one life, 3 years of preparation was about to be put to the test."),
 ]
-
 CHAT = [
-    (33.6, [("Rusher joined the game", (255, 255, 60)), ("<Scarlet_IX> good luck everyone", (255, 255, 255))]),
-    (38.8, [("[SERVER] The 3rd Annual Hunger Games have officially begun!", (85, 255, 85))]),
-    (40.2, [(">> Wait, wait. I'm ruining it.", (235, 235, 235))]),
-    (41.3, [(">> Let's go.", (235, 235, 235))]),
-    (43.0, [(">> Dead spawn.", (235, 235, 235)), (">> Where is the chest?", (235, 235, 235))]),
-    (46.5, [(">> This is what we've all been waiting for.", (235, 235, 235))]),
-    (48.0, [("<DemonKing> 12 kills. no mercy.", (255, 120, 120))]),
-    (50.5, [("[SERVER] 37 players eliminated", (85, 255, 85))]),
-    (53.0, [("<TheGolem> who took my chest", (255, 255, 255))]),
-    (55.5, [("[SERVER] 62 players eliminated", (85, 255, 85)),
+    (41.2, [(">> Wait, wait. I'm ruining it.", (235, 235, 235))]),
+    (42.7, [(">> Let's go.", (235, 235, 235))]),
+    (44.4, [(">> Oh, this is what I've been waiting all", (235, 235, 235)),
+            ("year for. stuff. Let's get stuff.", (235, 235, 235))]),
+    (47.3, [(">> This is what we've all been waiting for.", (235, 235, 235)),
+            ("<TheGolem> who took my che", (170, 170, 170))]),
+    (50.4, [(">> Dead spawn.", (235, 235, 235)),
+            (">> Where is the chest?", (235, 235, 235))]),
+    (53.0, [("[SERVER] 62 players eliminated", (85, 255, 85)),
             ("<PurpleMage> come and find out", (190, 150, 255))]),
+    (56.0, [("<DemonKing> 12 kills. no mercy.", (255, 120, 120)),
+            ("[SERVER] 37 players eliminated", (85, 255, 85))]),
 ]
-
 
 def caption_at(t):
     for a, b, txt in CAPTIONS:
@@ -94,8 +83,9 @@ SEGMENTS = [
     (25.0, 30.0, shots.shot_map),
     (30.0, 35.5, shots.shot_castle),
     (35.5, 38.5, shots.shot_podium),
-    (38.5, 46.0, shots.shot_gameplay_1),
-    (46.0, 52.5, shots.shot_gameplay_2),
+    (38.5, 42.35, shots.shot_gameplay_1),
+    (42.35, 46.2, shots.shot_hardcore),
+    (46.2, 52.5, shots.shot_gameplay_2),
     (52.5, 56.5, shots.shot_gameplay_3),
     (56.5, 60.0, shots.shot_gameplay_4),
 ]
@@ -109,7 +99,8 @@ def segment_at(t):
 
 
 def is_gameplay(idx):
-    return idx >= 8
+    # 8,9,10,11 = gameplay; 9 is the hardcore title card (no HUD)
+    return idx in (8, 10, 11)
 
 
 # ---------------------------------------------------------------------------
@@ -138,10 +129,8 @@ def render_frame(t, W, H, ss=1):
     # ---- game HUD ----
     if is_gameplay(idx):
         pil = ov.draw_crosshair(pil, W, H)
-        sel = 0 if idx in (8, 9) else (1 if idx == 10 else 0)
+        sel = 0 if idx == 8 else (1 if idx == 10 else 0)
         items = [('sword_big', None), ('apple', None), ('block', None), ('pickaxe', None)]
-        if idx == 9:
-            items = [('sword_big', None), ('apple', None), ('block', None)]
         pil = ov.draw_status(pil, W, H, hearts=7 + (idx % 3), hunger=8, xp=0.35 + 0.1 * idx % 1.0,
                              level=3)
         pil = ov.draw_hotbar(pil, W, H, selected=sel, items=items)
@@ -152,12 +141,22 @@ def render_frame(t, W, H, ss=1):
             pil = ov.draw_actionbar(pil, W, H, "Go")
         else:
             pil = ov.draw_timer(pil, W, H, max(0.0, 2 * 60 + 20 - (t - 39.9)))
-    if idx == 10 and t > 53.9:
+    # ---- chest GUI (on top of the HUD, like the real inventory) ----
+    chest_open = (idx == 11 and t > 53.9)
+    if chest_open:
         pil = ov.draw_chest_gui(pil, W, H, s=1.0)
     # ---- narration captions ----
     cap = caption_at(t)
     if cap:
         pil = ov.draw_caption(pil, cap, W, H)
+    # ---- hardcore difficulty card (42.4-46.2) ----
+    if 42.35 <= t <= 46.2:
+        a = min(1.0, (t - 42.35) / 0.12, (46.2 - t) / 0.45)
+        pil = ov.draw_difficulty_card(pil, W, H, a)
+    # ---- game start banner ----
+    if 44.9 <= t <= 48.9:
+        a = min(1.0, (t - 44.9) / 0.12, (48.9 - t) / 0.55)
+        pil = ov.draw_game_banner(pil, W, H, a)
     # ---- title (only while the youtube UI is "visible") ----
     if t < 2.4 or t > 58.6:
         pil = ov.draw_title(pil, "100 Players Simulate Minecraft's Deadliest Hunger Games!", W, H)

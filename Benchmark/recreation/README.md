@@ -30,10 +30,23 @@ narration script and an all-new set of worlds:
 | 25 – 30 s | Overhead world map with depth-composited labels (Home / Castle / Cornucopia / Tower) | map shot |
 | 30 – 35.5 s | Castle establishing shot, crane from low to high with clouds and a distant crowd | castle postcard shot |
 | 35.5 – 38.5 s | Podium hero shot at sunset, crowd silhouettes, castle behind | standing-on-a-podium shot |
-| 38.5 – 46 s | First-person gameplay: "Go", hearts/hunger/hotbar/crosshair, chat | POV gameplay |
+| 38.5 – 42.35 s | First-person gameplay: "Go", hearts/hunger/hotbar/crosshair, chat | POV gameplay |
+| 42.35 – 46.2 s | **Difficulty: Hardcore** title card over a crane shot of the plaza | difficulty card |
 | 46 – 52.5 s | Running through the plaza, HUD + chat | POV gameplay |
 | 52.5 – 56.5 s | Opening a chest: full inventory GUI | POV chest GUI |
 | 56.5 – 60 s | Look up at a looming player, fade to black | ending |
+
+## Matching the reference
+
+* **The narration is the reference's own script**, transcribed frame by frame from
+  the source (11 timed lines shown back to back, exactly like the original's
+  burned-in captions).
+* **Colour**: the reference is a very saturated, punchy grade (HSV saturation
+  ≈ 0.45–0.54). The renderer grades through a vibrance stage that protects
+  already-saturated pixels, tuned until measured saturation matched the source
+  per shot.
+* **Map shot** is a framed map sheet on an oak table, as in the original.
+* **Chat log / HUD** lines are transcription-accurate.
 
 ## The renderer
 
