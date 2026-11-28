@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import imageio_ffmpeg
 
 REF = 'Benchmark/Recording 2026-11-28 072710.mp4'
-OUT = 'recon/output/benchmark_reconstructed.mp4'
+OUT = 'recon/output/benchmark_reconstructed_small.mp4'
 W, H = 480, 270
 
 
@@ -119,15 +119,15 @@ def main():
         gs[i] = grad_sim(a, b)
         if i % 100 == 0:
             print(f'  frame {i}/{n} mse={m:.1f} psnr={ps[i]:.2f} ssim={ss[i]:.4f}', flush=True)
-    hd = hist_dist(ref[0], out[0])
     report = {
         'frames_reference': len(ref), 'frames_reconstruction': len(out),
         'compared_frames': n,
-        'mse_mean': float(mse.mean()), 'psnr_mean': float(ps[i] for i in [0]), 
+        'mse_mean': float(mse.mean()),
         'ssim_mean': float(ss.mean()), 'grad_sim_mean': float(gs.mean()),
         'per_shot': [],
     }
     report['psnr_mean'] = float(ps.mean())
+    report['mse_mean'] = float(mse.mean())
     for name, f0, f1 in SHOTS:
         lo, hi = min(f0, n - 1), min(f1, n - 1)
         report['per_shot'].append({
