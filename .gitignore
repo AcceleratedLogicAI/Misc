@@ -1,0 +1,7 @@
+.venv-recon/
+__pycache__/
+benchmark_reconstructed.mp4
+recon/analysis/*.npy
+recon/analysis/*.png
+recon/analysis/probe_*.png
+out.mp4
