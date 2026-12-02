@@ -1,0 +1,12 @@
+frame 0/607 t=0.00s
+frame 60/607 t=2.00s
+frame 120/607 t=4.00s
+frame 180/607 t=6.00s
+frame 240/607 t=8.00s
+frame 300/607 t=10.00s
+frame 360/607 t=12.00s
+frame 420/607 t=14.00s
+frame 480/607 t=16.00s
+frame 540/607 t=18.00s
+frame 600/607 t=20.00s
+done out/art_fix.mp4

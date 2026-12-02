@@ -1,0 +1,16 @@
+frame 660/1530 t=22.00s
+frame 720/1530 t=24.00s
+frame 780/1530 t=26.00s
+frame 840/1530 t=28.00s
+frame 900/1530 t=30.00s
+frame 960/1530 t=32.00s
+frame 1020/1530 t=34.00s
+frame 1080/1530 t=36.00s
+frame 1140/1530 t=38.00s
+frame 1200/1530 t=40.00s
+frame 1260/1530 t=42.00s
+frame 1320/1530 t=44.00s
+frame 1380/1530 t=46.00s
+frame 1440/1530 t=48.00s
+frame 1500/1530 t=50.00s
+done out/game_fix.mp4

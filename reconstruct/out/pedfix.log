@@ -1,0 +1,5 @@
+frame 1560/1770 t=52.00s
+frame 1620/1770 t=54.00s
+frame 1680/1770 t=56.00s
+frame 1740/1770 t=58.00s
+done out/ped_fix.mp4
