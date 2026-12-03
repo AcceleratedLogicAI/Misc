@@ -1,0 +1,86 @@
+{
+ "S0_intro": {
+  "clouds": false,
+  "mse": 0.06980997323989868,
+  "base": 0.06980997323989868,
+  "best": null
+ },
+ "S1_mesa": {
+  "clouds": false,
+  "mse": 0.08338013291358948,
+  "base": 0.08338013291358948,
+  "best": null
+ },
+ "S2_green": {
+  "clouds": false,
+  "mse": 0.1021338552236557,
+  "base": 0.1021338552236557,
+  "best": null
+ },
+ "S3": {
+  "clouds": false,
+  "mse": 0.06689096242189407,
+  "base": 0.06689096242189407,
+  "best": null
+ },
+ "S4_fast": {
+  "clouds": false,
+  "mse": 0.04875393956899643,
+  "base": 0.04875393956899643,
+  "best": null
+ },
+ "S5": {
+  "clouds": false,
+  "mse": 0.03009781986474991,
+  "base": 0.03009781986474991,
+  "best": null
+ },
+ "S6_stone": {
+  "clouds": false,
+  "mse": 0.02089211717247963,
+  "base": 0.02089211717247963,
+  "best": null
+ },
+ "S7_map": {
+  "clouds": false,
+  "mse": 0.08967230468988419,
+  "base": 0.08967230468988419,
+  "best": null
+ },
+ "S8_sky": {
+  "clouds": false,
+  "mse": 0.03508561849594116,
+  "base": 0.03508561849594116,
+  "best": null
+ },
+ "S9_dark": {
+  "clouds": false,
+  "mse": 0.007173079531639814,
+  "base": 0.007173079531639814,
+  "best": null
+ },
+ "S10_diff": {
+  "clouds": false,
+  "mse": 0.04398674517869949,
+  "base": 0.04398674517869949,
+  "best": null
+ },
+ "S11_lobby": {
+  "clouds": false,
+  "mse": 0.08276310563087463,
+  "base": 0.08276310563087463,
+  "best": null
+ },
+ "S12a": {
+  "clouds": false,
+  "mse": 0.13150985538959503,
+  "base": 0.13150985538959503,
+  "best": null
+ },
+ "S12b": {
+  "clouds": false,
+  "mse": 0.011318953707814217,
+  "base": 0.011318953707814217,
+  "best": null
+ }
+}
