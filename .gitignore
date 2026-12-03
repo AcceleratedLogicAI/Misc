@@ -1,3 +1,6 @@
 work/fonts/
 reconstruction2/out/
 work/frames/
+
+__pycache__/
+*.pyc
