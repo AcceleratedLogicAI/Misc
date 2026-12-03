@@ -111,7 +111,10 @@ def draw_chrome(dr, img, t, duration_s=9370.0, top=True, bottom=True):
         played = min(1.0, ts / duration_s)
         x0, x1 = 10, W-10
         y = 1020
-        dr.rectangle([x0, y, x1, y+4], fill=(255,255,255,60))
+        _trk = Image.new('RGBA', img.size, (0,0,0,0))
+        ImageDraw.Draw(_trk).rectangle([x0, y, x1, y+4], fill=(255,255,255,60))
+        img.alpha_composite(_trk)
+        dr = ImageDraw.Draw(img)
         px = x0 + int(played*(x1-x0))
         if px > x0: dr.rectangle([x0, y, px, y+4], fill=(255,0,0,255))
         dr.ellipse([px-7, y-3, px+7, y+11], fill=(255,0,0,255))

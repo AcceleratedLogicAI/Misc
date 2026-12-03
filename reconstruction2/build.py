@@ -274,7 +274,10 @@ def background(name, t):
             im = key('key_s10b'); im = grade(im, dark=0.95)
         im = im.filter(ImageFilter.GaussianBlur(16))
         return im
-    if name == 'S11': return kenburns(key('key_s11'), 44.27, 51.13, t, 1.0, 1.02, panx=(0.0, 0.006), pany=(0.002, 0.0))
+    if name == 'S11':
+        if os.path.exists(f'{ASSET}/key_s11.png'):
+            return kenburns(key('key_s11'), 44.27, 51.13, t, 1.0, 1.02, panx=(0.0, 0.006), pany=(0.002, 0.0))
+        return kenburns(key('key_s8a'), 44.27, 51.13, t, 1.95, 1.97, panx=(0.02, 0.03), pany=(-0.30, -0.305))
     if name == 'S11b': return kenburns(key('key_s11b'), 51.13, 51.93, t, 1.0, 1.01, panx=(0.0, 0.002))
     if name == 'S12':
         # push forward through/under the archway
@@ -427,6 +430,13 @@ def draw_red_chat(dr):
     dr.text((18, 1016), "The 3rd Annual Hunger Games have", font=f, fill=(255,85,85,255))
     dr.text((18, 1034), "officially begun! ffE will be enabled in 60 seconds", font=f, fill=(255,85,85,255))
 
+def draw_go_title_num(dr, txt, alpha):
+    if alpha <= 0: return
+    f = mc_font(120)
+    a = int(255*alpha)
+    dr.text((960+5, 428+5), txt, font=f, fill=(0,0,0,a), anchor='ma')
+    dr.text((960, 428), txt, font=f, fill=(255,255,85,a), anchor='ma')
+
 def draw_go_title(dr, alpha):
     if alpha <= 0: return
     f = mc_font(168)
@@ -458,6 +468,12 @@ def subtitle_at(t):
         if a <= t < b: return lines
     return None
 
+
+def alpha_rect(img, box, color):
+    layer = Image.new('RGBA', img.size, (0,0,0,0))
+    ImageDraw.Draw(layer).rectangle(box, fill=color)
+    img.alpha_composite(layer)
+
 def chrome_on(t):
     return (t < 2.65) or (56.6 <= t < 59.65)
 
@@ -476,7 +492,9 @@ def render_frame(t):
     # S3->S4 dissolve flash hybrid: slight bright fade at start of S4
     if name == 'S4' and t < 17.6:
         a = int(90*(1-(t-17.1)/0.5))
-        dr.rectangle([0,0,W,H], fill=(255,255,255,max(0,a)))
+        if a > 0:
+            alpha_rect(img, [0,0,W,H], (255,255,255,a))
+            dr = ImageDraw.Draw(img)
     # in-world animated bits
     if name == 'S9':
         # elytra indicator top-right
@@ -491,6 +509,11 @@ def render_frame(t):
     # difficulty panel
     if name == 'S10':
         draw_difficulty(dr, t)
+    # countdown title numbers (47.0-49.9)
+    if t >= 47.0 and t < 49.93:
+        n = 3 if t < 47.97 else (2 if t < 48.97 else 1)
+        a = min(1.0, (t-47.0)/0.12 if n == 3 else 1.0)
+        draw_go_title_num(dr, str(n), a)
     # Go title
     if t >= 50.75 and t < 54.15:
         a = min(1.0, (t-50.75)/0.18) * (1.0 if t < 53.85 else max(0.0, 1.0-(t-53.85)/0.3))
@@ -498,7 +521,8 @@ def render_frame(t):
     # chest GUI scene
     if name == 'S13':
         # dark overlay over the world
-        dr.rectangle([0,0,W,H], fill=(0,0,0,120))
+        alpha_rect(img, [0,0,W,H], (0,0,0,120))
+        dr = ImageDraw.Draw(img)
         draw_chest_gui(img, dr, t)
         draw_red_chat(dr)
         draw_mc_text(dr, (1305, 322), 'InProper', 30, (190,190,195,255), shadow=(20,20,20,255))
