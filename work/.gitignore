@@ -1,0 +1,14 @@
+all/
+refhd/
+out/
+out2/
+frames/
+edges/
+keys/
+intro/
+game/
+*.mp4
+*.png
+*.npy
+!eval/differences.jpg
+!sheet*.png
