@@ -1,0 +1,6 @@
+.cache/
+.venv/
+recon/out/
+recon/__pycache__/
+benchmark_reconstructed.mp4
+recon/engine/voxrender
