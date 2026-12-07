@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Humanity's Last Exam — 30s short</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;background:#06070b;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  #stage{position:fixed;inset:0;display:grid;place-items:center}
+  canvas{height:100vh;width:auto;max-width:100vw;display:block;background:#06070b}
+  #hint{position:fixed;left:12px;bottom:10px;color:#6b7484;font-size:12px;letter-spacing:.06em;opacity:.9;z-index:2;transition:opacity .4s}
+  #hint kbd{background:#1a1e27;border-radius:4px;padding:1px 5px;color:#aab3c2;font:inherit}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" width="1080" height="1920"></canvas></div>
+<div id="hint"><kbd>space</kbd> pause &nbsp; <kbd>r</kbd> replay &nbsp; <kbd>h</kbd> hide</div>
+<script src="data.js"></script>
+<script>
+(() => {
+  "use strict";
+  const D = window.HLE_DATA;
+  const cv = document.getElementById("c");
+  const ctx = cv.getContext("2d");
+  const W = 1080, H = 1920, DUR = 30;
+
+  // ---------------------------------------------------------------- timeline
+  const T = {
+    hookEnd: 4.4,     // 0 - 4.4  cold open
+    raceEnd: 23.0,    // 4.4 - 23  bar race
+    outroEnd: 27.0    // 23 - 27   payoff, 27 - 30 end card
+  };
+
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const easeOut = k => 1 - Math.pow(1 - clamp(k), 3);
+  const easeInOut = k => (k = clamp(k), k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+  const between = (t, a, b) => clamp((t - a) / (b - a));
+
+  const MONTHS = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+  const T0 = new Date("2025-01-23").getTime();
+  const T1 = new Date("2025-11-20").getTime();
+  const scoreColor = s => (D.colors[s.lab] || D.colors.other);
+
+  const scores = D.scores
+    .map(s => ({ ...s, ts: new Date(s.date).getTime() }))
+    .sort((a, b) => a.ts - b.ts);
+
+  // When each bar is born inside the race window (spread by real date).
+  const raceA = T.hookEnd + 0.25, raceB = T.raceEnd - 1.7;
+  scores.forEach(s => {
+    const f = (s.ts - T0) / (T1 - T0);
+    s.born = lerp(raceA, raceB, f);
+  });
+
+  // ------------------------------------------------------------------ canvas
+  function bg(t) {
+    ctx.fillStyle = "#06070b";
+    ctx.fillRect(0, 0, W, H);
+    // slow drifting glow so static frames never look dead
+    const gx = W * (0.5 + 0.18 * Math.sin(t * 0.45));
+    const gy = H * (0.32 + 0.06 * Math.cos(t * 0.33));
+    const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, W * 1.15);
+    g.addColorStop(0, "rgba(58,84,180,0.28)");
+    g.addColorStop(0.55, "rgba(30,38,86,0.10)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    // vignette
+    const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.30, W / 2, H / 2, H * 0.78);
+    v.addColorStop(0, "rgba(0,0,0,0)");
+    v.addColorStop(1, "rgba(0,0,0,0.62)");
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function txt(str, x, y, o = {}) {
+    const {
+      size = 40, weight = 800, color = "#fff", align = "left",
+      spacing = 0, alpha = 1, family = 'system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif',
+      baseline = "alphabetic"
+    } = o;
+    ctx.save();
+    ctx.globalAlpha = clamp(alpha) * ctx.globalAlpha; // inherited fade * own fade
+    ctx.font = `${weight} ${size}px ${family}`;
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.textBaseline = baseline;
+    if ("letterSpacing" in ctx) ctx.letterSpacing = spacing + "px";
+    ctx.fillText(str, x, y);
+    ctx.restore();
+  }
+
+  function wrap(str, maxW, size, weight) {
+    ctx.save();
+    ctx.font = `${weight} ${size}px system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif`;
+    const words = str.split(" "), out = [];
+    let line = "";
+    for (const w of words) {
+      const test = line ? line + " " + w : w;
+      if (ctx.measureText(test).width > maxW && line) { out.push(line); line = w; }
+      else line = test;
+    }
+    if (line) out.push(line);
+    ctx.restore();
+    return out;
+  }
+
+  function caption(str, alpha, color = "#e9eef7") {
+    if (alpha <= 0.001) return;
+    const size = 52, lines = wrap(str, W - 190, size, 700);
+    ctx.save();
+    ctx.globalAlpha = clamp(alpha);
+    ctx.fillStyle = "rgba(6,7,11,0.55)";
+    const boxH = lines.length * (size + 14) + 44;
+    roundRect(70, 1648 - boxH + 26, W - 140, boxH, 28);
+    ctx.fill();
+    ctx.restore();
+    lines.forEach((l, i) => txt(l, W / 2, 1648 - boxH + 26 + 46 + i * (size + 14), {
+      size, weight: 700, align: "center", color, alpha
+    }));
+  }
+
+  function roundRect(x, y, w, h, r) {
+    const rr = Math.min(r, h / 2, w / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function header(alpha, dateLabel) {
+    txt("HUMANITY'S LAST EXAM", W / 2, 128, {
+      size: 30, weight: 700, color: "#8fa0be", align: "center", spacing: 7, alpha
+    });
+    if (dateLabel) {
+      txt(dateLabel, W / 2, 246, {
+        size: 104, weight: 900, color: "#fff", align: "center", spacing: -2, alpha
+      });
+    }
+  }
+
+  // ------------------------------------------------------------------- hook
+  function hook(t) {
+    const a = easeOut(between(t, 0.05, 0.5));
+    txt("JANUARY 2025", W / 2, 700, { size: 34, weight: 700, color: "#7f8db0", align: "center", spacing: 8, alpha: a });
+    txt("The hardest exam", W / 2, 830, { size: 104, weight: 900, alpha: a, align: "center" });
+    txt("ever written", W / 2, 950, { size: 104, weight: 900, color: "#7aa2ff", alpha: a, align: "center" });
+
+    const b = easeOut(between(t, 1.35, 1.75));
+    txt("2,500 questions · 100+ subjects", W / 2, 1110, { size: 46, weight: 600, color: "#c3cede", align: "center", alpha: b });
+    txt("written so AI would fail", W / 2, 1176, { size: 46, weight: 600, color: "#c3cede", align: "center", alpha: b });
+
+    const c = easeOut(between(t, 2.55, 2.9));
+    txt("Best model at launch", W / 2, 1390, { size: 40, weight: 600, color: "#8fa0be", align: "center", alpha: c });
+    const n = (2.7 * easeOut(between(t, 2.7, 3.5)));
+    txt(n.toFixed(1) + "%", W / 2, 1580, { size: 210, weight: 900, color: "#ff6b5e", align: "center", spacing: -4, alpha: c });
+  }
+
+  // ------------------------------------------------------------------- race
+  const rows = {};
+  function race(t, dt) {
+    const dateF = between(t, T.hookEnd + 0.2, T.raceEnd - 1.2);
+    const ts = lerp(T0, T1, easeInOut(dateF));
+    const d = new Date(ts);
+    const label = `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+    header(1, label);
+
+    // visible entries
+    const vis = scores.filter(s => t >= s.born);
+    vis.forEach(s => {
+      if (!rows[s.model]) rows[s.model] = { y: 0, v: 0, init: false };
+      const r = rows[s.model];
+      r.v = s.score * easeOut((t - s.born) / 0.85);
+    });
+
+    // rank by score desc, then by birth (older on top for ties)
+    const ranked = vis.slice().sort((a, b) => (b.score - a.score) || (a.ts - b.ts));
+    const y0 = 370, rowH = 96;
+    ranked.forEach((s, i) => {
+      const r = rows[s.model];
+      const target = y0 + i * rowH;
+      if (!r.init) { r.y = target; r.init = true; }
+      r.y = lerp(r.y, target, clamp(dt * 9, 0, 1));
+      if (Math.abs(r.y - target) < 0.3) r.y = target;
+    });
+
+    ranked.forEach((s, i) => {
+      const r = rows[s.model];
+      const y = r.y;
+      const appear = easeOut((t - s.born) / 0.5);
+      const col = scoreColor(s);
+      const isTop = i === 0;
+      const barW = 846 * (r.v / 50);
+
+      ctx.save();
+      ctx.globalAlpha = appear;
+      // name
+      txt(s.model, 64, y + 32, { size: 38, weight: isTop ? 800 : 700, color: isTop ? "#fff" : "#c9d3e3" });
+      txt(s.lab.toUpperCase() + (s.tools ? " · TOOLS" : ""), 64, y + 64, {
+        size: 22, weight: 700, color: col, spacing: 2.5, alpha: 0.9
+      });
+      // bar
+      ctx.fillStyle = "rgba(255,255,255,0.05)";
+      roundRect(64, y + 74, 846, 16, 8); ctx.fill();
+      const g = ctx.createLinearGradient(64, 0, 64 + 846, 0);
+      g.addColorStop(0, col); g.addColorStop(1, isTop ? "#ffffff" : col + "cc");
+      ctx.fillStyle = g;
+      roundRect(64, y + 74, Math.max(6, barW), 16, 8); ctx.fill();
+      if (isTop) { ctx.shadowColor = col; ctx.shadowBlur = 26; ctx.fill(); }
+      // value
+      txt(r.v.toFixed(1) + "%", 1042, y + 50, {
+        size: 48, weight: 900, align: "right", color: isTop ? "#fff" : "#dbe4f2", alpha: appear
+      });
+      ctx.restore();
+    });
+
+    // captions
+    const caps = [
+      [T.hookEnd + 0.1, 7.4, "OpenAI and DeepSeek start at single digits."],
+      [7.4, 11.6, "Spring 2025: reasoning models break 20%."],
+      [11.6, 16.2, "Summer: GPT-5 Pro and Deep Think jump again."],
+      [16.2, T.raceEnd, "By November, tool-using models clear 45%."]
+    ];
+    for (const [a, b, s] of caps) {
+      const al = Math.min(between(t, a, a + 0.35), 1 - between(t, b - 0.35, b));
+      if (al > 0) { caption(s, al); break; }
+    }
+  }
+
+  // ------------------------------------------------------------------ outro
+  function outro(t) {
+    const k = easeOut(between(t, T.raceEnd + 0.1, T.raceEnd + 1.1));
+    header(k * 0.5, null);
+    txt("2.7%", W / 2, 620, { size: 84, weight: 800, color: "#5f6b80", align: "center", alpha: k });
+    txt("↓", W / 2, 700, { size: 64, weight: 700, color: "#5f6b80", align: "center", alpha: k });
+    const v = 45.8 * easeOut(between(t, T.raceEnd + 0.4, T.raceEnd + 2.2));
+    txt(v.toFixed(1) + "%", W / 2, 960, { size: 250, weight: 900, color: "#ffffff", align: "center", spacing: -6, alpha: k });
+    txt("in ten months", W / 2, 1060, { size: 52, weight: 600, color: "#8fa0be", align: "center", alpha: k });
+    txt("Humans still win the exam.", W / 2, 1300, { size: 62, weight: 800, align: "center", alpha: easeOut(between(t, T.raceEnd + 1.6, T.raceEnd + 2.1)) });
+    txt("For now.", W / 2, 1390, { size: 62, weight: 800, color: "#7aa2ff", align: "center", alpha: easeOut(between(t, T.raceEnd + 2.0, T.raceEnd + 2.5)) });
+  }
+
+  // --------------------------------------------------------------- end card
+  function endCard(t) {
+    const k = easeOut(between(t, T.outroEnd - 0.2, T.outroEnd + 0.4));
+    txt("HUMANITY'S LAST EXAM", W / 2, 640, { size: 30, weight: 700, color: "#8fa0be", align: "center", spacing: 7, alpha: k });
+    txt("3% → 46%", W / 2, 800, { size: 120, weight: 900, align: "center", alpha: k });
+    txt("in one year", W / 2, 870, { size: 44, weight: 600, color: "#8fa0be", align: "center", alpha: k });
+    const lines = [
+      "Scores as publicly reported by the labs;",
+      "tool-assisted runs marked on each bar.",
+      "HLE paper · OpenAI · Google DeepMind · Scale AI"
+    ];
+    lines.forEach((l, i) => txt(l, W / 2, 1180 + i * 46, {
+      size: 30, weight: 500, color: "#7f8da6", align: "center", alpha: k
+    }));
+    txt("next jump coming", W / 2, 1470, { size: 46, weight: 700, color: "#7aa2ff", align: "center", alpha: k * (0.5 + 0.5 * Math.sin(t * 5)) });
+  }
+
+  // ------------------------------------------------------------------- draw
+  function frame(t, dt) {
+    bg(t);
+    if (t < T.hookEnd) hook(t);
+    else if (t < T.raceEnd) race(t, dt);
+    else if (t < T.outroEnd) outro(t);
+    else endCard(t);
+
+    // progress bar
+    ctx.fillStyle = "rgba(255,255,255,0.10)";
+    ctx.fillRect(0, H - 10, W, 10);
+    const g = ctx.createLinearGradient(0, 0, W, 0);
+    g.addColorStop(0, "#4c8dff"); g.addColorStop(1, "#19c37d");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, H - 10, W * clamp(t / DUR), 10);
+  }
+
+  // ---------------------------------------------------------------- control
+  let t = 0, paused = false, last = performance.now();
+  const q = new URLSearchParams(location.search);
+  if (q.has("t")) t = clamp(parseFloat(q.get("t")) || 0, 0, DUR - 0.001);
+  if (q.has("pause")) paused = true;
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!paused) t += dt;
+    if (t >= DUR) { t = DUR - 0.001; paused = true; }
+    frame(t, paused ? 0 : dt);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  addEventListener("keydown", e => {
+    if (e.code === "Space") { paused = !paused; e.preventDefault(); }
+    if (e.key === "r") { t = 0; paused = false; for (const k in rows) delete rows[k]; }
+    if (e.key === "h") document.getElementById("hint").style.opacity = 0;
+  });
+  setTimeout(() => { document.getElementById("hint").style.opacity = 0.35; }, 4000);
+})();
+</script>
+</body>
+</html>
